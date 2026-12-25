@@ -3,7 +3,7 @@ import MuiMenu, { type MenuProps as MuiMenuProps } from '@mui/material/Menu';
 import MuiMenuItem, { type MenuItemProps as MuiMenuItemProps } from '@mui/material/MenuItem';
 import MuiTooltip, { type TooltipProps } from '@mui/material/Tooltip';
 import { useId, type ReactNode } from 'react';
-import { c, fx, r, t } from '../foundations/css';
+import { c, fx, r, state, t } from '../foundations/css';
 import { Icon, type IconName } from '../icons/Icon';
 import { Button, IconButton, type ButtonProps } from './Button';
 
@@ -104,7 +104,7 @@ export interface MenuItemProps extends MuiMenuItemProps {
   endIcon?: IconName;
 }
 
-/** Menu/Item — one row (MUI MenuItem): 32px, 18px glyph in text-secondary, Body/Default. Selected = bg/selected. */
+/** Menu/Item — one row (MUI MenuItem): 32px, 18px glyph in text-secondary, Body/Default. Hover = state/hover, selected and focused = state/active. */
 export function MenuItem({ icon, danger, description, endIcon, children, sx, ...rest }: MenuItemProps) {
   return (
     <MuiMenuItem
@@ -115,9 +115,9 @@ export function MenuItem({ icon, danger, description, endIcon, children, sx, ...
           gap: '10px',
           padding: '6px 12px',
           color: danger ? c('status/danger') : c('text/default'),
-          '&:hover': { backgroundColor: c('bg/hover') },
-          '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: c('bg/selected') },
-          '&.Mui-focusVisible': { backgroundColor: c('bg/hover') },
+          '&:hover': { backgroundColor: state.hover },
+          '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: state.active },
+          '&.Mui-focusVisible': { backgroundColor: state.active },
         },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}

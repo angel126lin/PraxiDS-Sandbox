@@ -4,7 +4,8 @@ import MenuItemBase from '@mui/material/MenuItem';
 import SelectBase, { type SelectProps as MuiSelectProps } from '@mui/material/Select';
 import { styled } from '@mui/material/styles';
 import { forwardRef, useId, type ReactNode } from 'react';
-import { c, focusRing, fx, r, t } from '../foundations/css';
+import { c, focusRing, fx, r, state, stateLayer, t } from '../foundations/css';
+import { duration, easeOut } from '../foundations/motion';
 import { Icon, type IconName } from '../icons/Icon';
 
 /* ───────────────────────── Input ───────────────────────── */
@@ -14,7 +15,7 @@ const fieldBox = {
   borderRadius: r('sm'),
   boxShadow: `inset 0 0 0 1px ${c('line/input')}`,
   color: c('text/default'),
-  transition: 'box-shadow 120ms',
+  transition: `box-shadow ${duration.fast}ms`,
   '&:hover': { boxShadow: `inset 0 0 0 1px ${c('line/strong')}` },
   '&.Mui-focused': { boxShadow: `inset 0 0 0 1px ${c('focus/ring')}, 0 0 0 2px color-mix(in srgb, ${c('focus/ring')} 25%, transparent)` },
   '&.Mui-disabled': { backgroundColor: c('bg/sunken'), color: c('disabled/text') },
@@ -84,7 +85,7 @@ export function Select<V extends string = string>({ options, onChange, ...rest }
       {...(rest as MuiSelectProps<V>)}
     >
       {options.map((o) => (
-        <MenuItemBase key={o.value} value={o.value} sx={{ ...t('Body/Default'), minHeight: 32, '&.Mui-selected': { backgroundColor: c('bg/selected') } }}>
+        <MenuItemBase key={o.value} value={o.value} sx={{ ...t('Body/Default'), minHeight: 32, '&:hover': { backgroundColor: state.hover }, '&.Mui-focusVisible, &.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': { backgroundColor: state.active } }}>
           {o.label}
         </MenuItemBase>
       ))}
@@ -99,11 +100,11 @@ const SwitchRoot = styled(ButtonBase, { shouldForwardProp: (p) => p !== 'on' })<
   height: 18,
   padding: 2,
   borderRadius: r('sm'),
-  justifyContent: on ? 'flex-end' : 'flex-start',
+  justifyContent: 'flex-start',
   backgroundColor: on ? c('control/default') : c('line/input'),
   flexShrink: 0,
-  transition: 'background-color 120ms',
-  '& .thumb': { width: 14, height: 14, borderRadius: r('xs'), backgroundColor: c('bg/surface'), boxShadow: '0 1px 1px rgba(16,24,40,0.12)' },
+  transition: `background-color ${duration.fast}ms`,
+  '& .thumb': { width: 14, height: 14, borderRadius: r('xs'), backgroundColor: c('bg/surface'), boxShadow: '0 1px 1px rgba(16,24,40,0.12)', transform: on ? 'translateX(14px)' : 'none', transition: `transform ${duration.fast}ms ${easeOut}`, '@media (prefers-reduced-motion: reduce)': { transition: 'none' } },
   '&.Mui-focusVisible': focusRing,
   '&.Mui-disabled': { opacity: 0.5 },
 }));
@@ -355,10 +356,11 @@ const ChipRoot = styled(ButtonBase, { shouldForwardProp: (p) => p !== 'selected'
   borderRadius: r('sm'),
   ...t('Small/Chip'),
   color: selected ? c('text/default') : c('text/secondary'),
-  backgroundColor: selected ? c('bg/selected') : c('bg/surface'),
+  backgroundColor: c('bg/surface'),
+  backgroundImage: selected ? stateLayer('active') : undefined,
   boxShadow: `inset 0 0 0 1px ${selected ? c('line/strong') : c('line/default')}`,
   whiteSpace: 'nowrap',
-  '&:hover': { backgroundColor: c('bg/hover') },
+  '&:hover': { backgroundImage: stateLayer(selected ? 'active' : 'hover') },
   '&.Mui-focusVisible': focusRing,
 }));
 
@@ -390,7 +392,7 @@ const SegOption = styled(ButtonBase, { shouldForwardProp: (p) => p !== 'selected
   gap: 6,
   ...t('Body/Strong'),
   color: selected ? c('text/default') : c('text/secondary'),
-  backgroundColor: selected ? c('bg/selected') : 'transparent',
+  backgroundColor: selected ? state.active : 'transparent',
   '&:hover': { color: c('text/default') },
   '&.Mui-focusVisible': focusRing,
 }));

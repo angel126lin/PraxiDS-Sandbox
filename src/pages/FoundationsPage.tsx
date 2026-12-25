@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Icon, Input, color, c, elevation, iconNames, radius, spacing, t, textStyles, type ColorToken, type ElevationName, type TextStyleName } from '../ds';
+import { Icon, Input, LucideIcon, color, c, elevation, iconNames, iconStroke, lucideIconNames, radius, spacing, t, textStyles, type ColorToken, type ElevationName, type TextStyleName } from '../ds';
 import { useThemeMode } from '../ds/foundations/theme';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -52,7 +52,7 @@ export function FoundationsPage() {
                 <span style={{ ...t('Small/Caption'), color: c('text/secondary') }}>{name}</span>
                 <span style={{ ...t(name), color: c('text/default') }}>Revenue from contracts with customers</span>
                 <span style={{ ...t('Small/Caption'), color: c('text/tertiary'), whiteSpace: 'nowrap' }}>
-                  {s.fontFamily.includes('Plex') ? 'IBM Plex Mono' : 'Roboto'} {s.fontWeight} {s.fontSize}/{s.lineHeight}
+                  {s.fontFamily.includes('Plex') ? 'IBM Plex Mono' : 'Inter'} {s.fontWeight} {s.fontSize}/{s.lineHeight}
                 </span>
               </div>
             );
@@ -91,6 +91,30 @@ export function FoundationsPage() {
                 {k} · {v}
               </span>
               <span style={{ width: v, height: 12, borderRadius: 2, backgroundColor: c('control/default') }} />
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Icon stroke">
+        <div style={{ display: 'flex', gap: 24 }}>
+          {(['S', 'M', 'L'] as const).map((k) => (
+            <div key={k} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+              <LucideIcon name="house" size={32} stroke={k} color="text/label" />
+              <span style={{ ...t('Small/Caption'), color: c('text/secondary') }}>
+                {k} · {iconStroke[`icon-stroke/${k}`]}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title={`Lucide icons (${lucideIconNames.length})`}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
+          {lucideIconNames.map((n) => (
+            <div key={n} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '12px 4px', borderRadius: 6, boxShadow: `inset 0 0 0 1px ${c('line/soft')}` }}>
+              <LucideIcon name={n} size={16} color="text/label" />
+              <span style={{ ...t('Small/Tooltip'), color: c('text/secondary'), textAlign: 'center' }}>{n}</span>
             </div>
           ))}
         </div>

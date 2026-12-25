@@ -1,8 +1,9 @@
 import ButtonBase, { type ButtonBaseProps } from '@mui/material/ButtonBase';
 import { styled } from '@mui/material/styles';
 import { forwardRef, type ReactNode } from 'react';
-import { c, focusRing, r, t } from '../foundations/css';
-import { Icon, type IconName } from '../icons/Icon';
+import { c, focusRing, r, state, t } from '../foundations/css';
+import { duration } from '../foundations/motion';
+import { Icon, LucideIcon, type IconName, type LucideIconName } from '../icons/Icon';
 import { IconButton } from './Button';
 
 const rowBase = {
@@ -12,58 +13,90 @@ const rowBase = {
   borderRadius: r('md'),
   textAlign: 'left' as const,
   justifyContent: 'flex-start',
-  transition: 'background-color 120ms',
+  transition: `background-color ${duration.fast}ms`,
   '&.Mui-focusVisible': focusRing,
 };
 
+const truncate = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
+
 /* ───────────────────────── Sidebar/Item ───────────────────────── */
 
-const SidebarItemRoot = styled(ButtonBase, { shouldForwardProp: (p) => p !== 'selected' })<{ selected?: boolean }>(({ selected }) => ({
+/** "lucide/house" is a stroked Lucide glyph; a plain name is a Material Symbols one. Both sets have a "folder" and an "inbox". */
+export type SidebarIcon = IconName | `lucide/${LucideIconName}`;
+
+const SidebarItemRoot = styled(ButtonBase, { shouldForwardProp: (p) => p !== 'selected' && p !== 'iconOnly' && p !== 'expandable' })<{
+  selected?: boolean;
+  iconOnly?: boolean;
+  expandable?: boolean;
+}>(({ selected, iconOnly, expandable }) => ({
   ...rowBase,
-  position: 'relative',
-  height: 32,
-  gap: 20,
-  padding: '0 22px 0 9px',
-  color: c('text/default'),
-  backgroundColor: selected ? c('accent/subtle') : 'transparent',
-  '&:hover': { backgroundColor: selected ? c('accent/subtle') : c('bg/hover') },
-  '& .label': { ...t(selected ? 'Body/Strong' : 'Body/Default'), flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  height: 'var(--size-nav-item)',
+  gap: 10,
+  // An expandable row keeps its label clear of the 28px chevron.
+  padding: iconOnly ? 0 : `0 ${expandable ? 30 : 8}px 0 8px`,
+  justifyContent: iconOnly ? 'center' : 'flex-start',
+  color: selected ? c('text/default') : c('accent/default'),
+  backgroundColor: selected ? state.active : 'transparent',
+  '&:hover': { backgroundColor: selected ? state.active : state.hover },
+  '& .label': { ...t(selected ? 'Small/Label strong' : 'Small/Label'), flex: 1, ...truncate },
 }));
 
 export interface SidebarItemProps extends Omit<ButtonBaseProps, 'children'> {
-  /** 20px glyph. Pass an IconName or a node (e.g. <AdvisorIcon size={20} />). */
-  icon: IconName | ReactNode;
+  /** 16px glyph. Pass a name or a node (e.g. <AdvisorIcon size={16} />). */
+  icon: SidebarIcon | ReactNode;
   label: string;
-  /** Selected = accent tint + 500. */
+  /** Selected = accent tint + 500 + the heavier icon stroke. */
   selected?: boolean;
+  /** Collapsed sidebar: only the glyph shows, and the label becomes the accessible name and tooltip. */
+  iconOnly?: boolean;
   /** Shows the chevron that opens a destination's sub-list (Repository locations). */
   expandable?: boolean;
   expanded?: boolean;
   onExpandClick?: () => void;
 }
 
-/** Sidebar/Item — a destination: 32px row, 20px glyph, 13px label, r-md. */
+function renderSidebarIcon(icon: SidebarIcon | ReactNode, selected?: boolean) {
+  if (typeof icon !== 'string') return icon;
+  return icon.startsWith('lucide/') ? (
+    <LucideIcon name={icon.slice('lucide/'.length) as LucideIconName} size={16} stroke={selected ? 'L' : 'M'} color="text/label" />
+  ) : (
+    <Icon name={icon as IconName} size={16} color="text/label" />
+  );
+}
+
+/** Sidebar/Item — a destination: 30px row, 16px glyph, 12.5px label, r-md. */
 export const SidebarItem = forwardRef<HTMLButtonElement, SidebarItemProps>(function SidebarItem(
-  { icon, label, selected, expandable, expanded, onExpandClick, ...rest },
+  { icon, label, selected, iconOnly, expandable, expanded, onExpandClick, ...rest },
   ref,
 ) {
+  const showChevron = expandable && !iconOnly;
   return (
-    <SidebarItemRoot ref={ref} selected={selected} aria-current={selected ? 'page' : undefined} {...rest}>
-      {typeof icon === 'string' ? <Icon name={icon as IconName} size={20} color="text/default" /> : icon}
-      <span className="label">{label}</span>
-      {expandable ? (
+    // The chevron sits beside the row button, not inside it, so each is its own keyboard stop.
+    <div style={{ position: 'relative', width: '100%' }}>
+      <SidebarItemRoot
+        ref={ref}
+        selected={selected}
+        iconOnly={iconOnly}
+        expandable={showChevron}
+        aria-current={selected ? 'page' : undefined}
+        aria-label={iconOnly ? label : undefined}
+        title={label}
+        {...rest}
+      >
+        {renderSidebarIcon(icon, selected)}
+        {iconOnly ? null : <span className="label">{label}</span>}
+      </SidebarItemRoot>
+      {showChevron ? (
         <IconButton
-          component="span"
           icon={expanded ? 'expand_more' : 'chevron_right'}
+          iconSize={16}
           label={expanded ? `Collapse ${label}` : `Expand ${label}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onExpandClick?.();
-          }}
-          sx={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)' }}
+          aria-expanded={!!expanded}
+          onClick={onExpandClick}
+          sx={{ position: 'absolute', right: 0, top: '1px', '&:hover': { backgroundColor: state.hover } }}
         />
       ) : null}
-    </SidebarItemRoot>
+    </div>
   );
 });
 
@@ -73,10 +106,10 @@ const SubItemRoot = styled(ButtonBase, { shouldForwardProp: (p) => p !== 'select
   ...rowBase,
   height: 28,
   padding: '0 8px 0 24px',
-  ...t(selected ? 'Body/Strong' : 'Body/Default'),
+  ...t(selected ? 'Small/Label strong' : 'Small/Label'),
   color: selected ? c('text/default') : c('text/label'),
-  backgroundColor: selected ? c('accent/subtle') : 'transparent',
-  '&:hover': { backgroundColor: selected ? c('accent/subtle') : c('bg/hover') },
+  backgroundColor: selected ? state.active : 'transparent',
+  '&:hover': { backgroundColor: selected ? state.active : state.hover },
 }));
 
 /** Sidebar/Sub item — a child of an expanded destination. 28px row. */
@@ -85,9 +118,41 @@ export const SidebarSubItem = forwardRef<HTMLButtonElement, Omit<ButtonBaseProps
   ref,
 ) {
   return (
-    <SubItemRoot ref={ref} selected={selected} aria-current={selected ? 'page' : undefined} {...rest}>
-      {label}
+    <SubItemRoot ref={ref} selected={selected} aria-current={selected ? 'page' : undefined} title={label} {...rest}>
+      <span style={truncate}>{label}</span>
     </SubItemRoot>
+  );
+});
+
+/* ───────────────────────── SidebarCollapse ───────────────────────── */
+
+const CollapseRoot = styled(ButtonBase, { shouldForwardProp: (p) => p !== 'inHeader' })<{ inHeader?: boolean }>(({ inHeader }) => ({
+  width: inHeader ? 28 : 30,
+  height: 30,
+  flexShrink: 0,
+  borderRadius: r('md'),
+  color: inHeader ? c('text/faint') : c('text/label'),
+  '& .visual': { display: 'flex', padding: inHeader ? 6 : 4, borderRadius: inHeader ? r('md') : r('sm'), backgroundColor: inHeader ? 'transparent' : state.hover },
+  '&:hover': { color: c('text/label') },
+  '&:hover .visual': { backgroundColor: inHeader ? state.hover : state.active },
+  '&.Mui-focusVisible': { ...focusRing, color: c('text/label') },
+}));
+
+export interface SidebarCollapseProps extends Omit<ButtonBaseProps, 'children'> {
+  collapsed?: boolean;
+  /** The form drawn in the Sidebar header: 28px wide, 16px glyph, no resting tint. Standalone is 30px with a 14px glyph on a tint. */
+  inHeader?: boolean;
+}
+
+/** SidebarCollapse — collapses or expands the navigation. */
+export const SidebarCollapse = forwardRef<HTMLButtonElement, SidebarCollapseProps>(function SidebarCollapse({ collapsed, inHeader, ...rest }, ref) {
+  const label = collapsed ? 'Expand navigation' : 'Collapse navigation';
+  return (
+    <CollapseRoot ref={ref} inHeader={inHeader} aria-label={label} title={label} {...rest}>
+      <span className="visual">
+        <LucideIcon name={collapsed ? 'panel-left-open' : 'panel-left-close'} size={inHeader ? 16 : 14} />
+      </span>
+    </CollapseRoot>
   );
 });
 
@@ -101,7 +166,7 @@ export interface AvatarProps {
   alt?: string;
 }
 
-/** Avatar — round is reserved for avatars. Picture when there is one; initials on accent tint otherwise. */
+/** Avatar — radius/lg square. Picture when there is one; initials on accent tint otherwise. */
 export function Avatar({ initials = '', src, size = 24, alt }: AvatarProps) {
   return (
     <span
@@ -110,8 +175,8 @@ export function Avatar({ initials = '', src, size = 24, alt }: AvatarProps) {
       style={{
         width: size,
         height: size,
-        borderRadius: 999,
-        backgroundColor: c('accent/subtle'),
+        borderRadius: r('lg'),
+        backgroundColor: state.active,
         color: c('text/default'),
         display: 'inline-flex',
         alignItems: 'center',
@@ -128,29 +193,70 @@ export function Avatar({ initials = '', src, size = 24, alt }: AvatarProps) {
 
 /* ───────────────────────── Sidebar/Account ───────────────────────── */
 
-const AccountRoot = styled(ButtonBase)({
+const AccountRoot = styled(ButtonBase, { shouldForwardProp: (p) => p !== 'compact' })<{ compact?: boolean }>(({ compact }) => ({
   ...rowBase,
-  overflow: 'visible',
-  height: 32,
-  gap: 6,
-  padding: '0 4px',
-  '&:hover': { backgroundColor: c('bg/hover') },
-});
+  width: compact ? 32 : '100%',
+  height: compact ? 32 : 48,
+  gap: 10,
+  // 38 = the 20px notifications control, its 8px inset and the 10px gap before it.
+  padding: compact ? 0 : '8px 38px 8px 8px',
+  borderRadius: compact ? r('lg') : r('md'),
+  '&:hover': { backgroundColor: state.hover },
+}));
 
-/** Sidebar/Account — opens the account menu: who is signed in and which organization. */
-export const SidebarAccount = forwardRef<HTMLButtonElement, Omit<ButtonBaseProps, 'children'> & { name: string; organization: string; initials?: string }>(
-  function SidebarAccount({ name, organization, initials, ...rest }, ref) {
-    return (
-      <AccountRoot ref={ref} aria-haspopup="menu" {...rest}>
-        <Avatar initials={initials ?? name.slice(0, 1).toUpperCase()} size={24} />
-        <span style={{ ...t('Body/Strong'), color: c('text/default'), whiteSpace: 'nowrap' }}>{name}</span>
-        <span style={{ ...t('Body/Default'), color: c('text/tertiary') }}>·</span>
-        <span style={{ ...t('Body/Default'), color: c('text/label'), whiteSpace: 'nowrap', flexShrink: 0 }}>{organization}</span>
-        <Icon name="unfold_more" size={20} color="text/tertiary" style={{ marginLeft: 'auto' }} />
-      </AccountRoot>
-    );
-  },
-);
+export interface SidebarAccountProps extends Omit<ButtonBaseProps, 'children'> {
+  name: string;
+  organization: string;
+  initials?: string;
+  /** Collapsed sidebar: notifications above the avatar, no text. */
+  compact?: boolean;
+  onNotifications?: () => void;
+}
+
+/** Sidebar/Account — opens the account menu: who is signed in and which organization. Notifications sit at the trailing edge. */
+export const SidebarAccount = forwardRef<HTMLButtonElement, SidebarAccountProps>(function SidebarAccount(
+  { name, organization, initials, compact, onNotifications, ...rest },
+  ref,
+) {
+  const notifications = (
+    <ButtonBase
+      aria-label="Notifications"
+      title="Notifications"
+      onClick={onNotifications}
+      sx={{
+        width: 20,
+        height: 20,
+        flexShrink: 0,
+        borderRadius: r('md'),
+        color: c('text/label'),
+        ...(compact ? { position: 'relative' } : { position: 'absolute', right: 8, top: 8 }),
+        // Drawn at 20px; the target is 28px.
+        '&::after': { content: '""', position: 'absolute', inset: '-4px' },
+        '&:hover': { backgroundColor: state.active },
+        '&.Mui-focusVisible': focusRing,
+      }}
+    >
+      <LucideIcon name="bell" size={16} />
+    </ButtonBase>
+  );
+  const account = (
+    <AccountRoot ref={ref} compact={compact} aria-haspopup="menu" aria-label={`${name}, ${organization}, account menu`} title={`${name} · ${organization}`} {...rest}>
+      <Avatar initials={initials ?? name.slice(0, 1).toUpperCase()} size={32} />
+      {compact ? null : (
+        <span style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
+          <span style={{ ...t('Body/Strong'), color: c('text/default'), ...truncate }}>{name}</span>
+          <span style={{ ...t('Small/Tooltip'), color: c('text/faint'), ...truncate }}>{organization}</span>
+        </span>
+      )}
+    </AccountRoot>
+  );
+  return (
+    <div style={compact ? { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '8px 0' } : { position: 'relative', width: '100%' }}>
+      {compact ? notifications : account}
+      {compact ? account : notifications}
+    </div>
+  );
+});
 
 /* ───────────────────────── Tab ───────────────────────── */
 
@@ -221,8 +327,8 @@ const ConversationRoot = styled('div', { shouldForwardProp: (p) => p !== 'select
   padding: '0 2px 0 10px',
   borderRadius: r('md'),
   cursor: 'pointer',
-  backgroundColor: selected ? c('accent/subtle') : 'transparent',
-  '&:hover': { backgroundColor: selected ? c('accent/subtle') : c('bg/hover') },
+  backgroundColor: selected ? state.active : 'transparent',
+  '&:hover': { backgroundColor: selected ? state.active : state.hover },
   '&:focus-visible': focusRing,
   '& .title': {
     ...t(selected ? 'Body/Strong' : 'Body/Default'),

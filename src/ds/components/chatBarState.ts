@@ -1,0 +1,136 @@
+/**
+ * Chat bar rules, free of React and of any backend, so production can reuse or port them.
+ * The bar only decides what is visible: hiding a chat never deletes it. See docs/chat-bar.md.
+ */
+
+/** Chats visible on the bar at once, counting those inside ProjectTabs whether open or collapsed. */
+export const CHAT_BAR_LIMIT = 10;
+
+export type ChatBarItem = { type: 'chat'; id: string } | { type: 'project'; id: string; chatIds: string[] };
+
+export interface ChatBarState {
+  /** Left to right. New chats go on the left; the last one is the first to be hidden. */
+  items: ChatBarItem[];
+  /** The chat whose window is open, if any. */
+  currentId: string | null;
+  /** The one expanded ProjectTab, if any. */
+  openProjectId: string | null;
+}
+
+export const emptyChatBar: ChatBarState = { items: [], currentId: null, openProjectId: null };
+
+/** Key for reordering: a chat and a project may share an id. */
+export const itemKey = (item: ChatBarItem) => `${item.type}:${item.id}`;
+
+/** Every chat on the bar, left to right. */
+export const barChatIds = (items: ChatBarItem[]) => items.flatMap((x) => (x.type === 'chat' ? [x.id] : x.chatIds));
+
+/** Takes a chat off the bar, and its ProjectTab with it when it was the last one there. */
+function without(items: ChatBarItem[], id: string): ChatBarItem[] {
+  return items.flatMap((x): ChatBarItem[] => {
+    if (x.type === 'chat') return x.id === id ? [] : [x];
+    const chatIds = x.chatIds.filter((y) => y !== id);
+    return chatIds.length ? [{ ...x, chatIds }] : [];
+  });
+}
+
+function settle(state: ChatBarState): ChatBarState {
+  const openProjectId = state.items.some((x) => x.type === 'project' && x.id === state.openProjectId) ? state.openProjectId : null;
+  const currentId = state.currentId && barChatIds(state.items).includes(state.currentId) ? state.currentId : null;
+  return { ...state, openProjectId, currentId };
+}
+
+/** Opens a chat: puts it on the bar if it isn't there, expands its project (or collapses the open one if the chat is outside it), and hides the last chat past the limit. */
+export function openChat(state: ChatBarState, chat: { id: string; projectId?: string }, limit = CHAT_BAR_LIMIT): ChatBarState {
+  let items = state.items;
+  if (!barChatIds(items).includes(chat.id)) {
+    const project = items.find((x) => x.type === 'project' && x.id === chat.projectId);
+    if (project?.type === 'project') items = items.map((x) => (x === project ? { ...project, chatIds: [chat.id, ...project.chatIds] } : x));
+    else items = [chat.projectId ? { type: 'project', id: chat.projectId, chatIds: [chat.id] } : { type: 'chat', id: chat.id }, ...items];
+  }
+  for (let ids = barChatIds(items); ids.length > limit; ids = barChatIds(items)) {
+    items = without(items, ids.filter((x) => x !== chat.id).pop()!);
+  }
+  return settle({ items, currentId: chat.id, openProjectId: chat.projectId ?? null });
+}
+
+/** Dismiss: takes the chat off the bar and closes its window. It stays in Chat history. */
+export const hideChat = (state: ChatBarState, id: string): ChatBarState => settle({ ...state, items: without(state.items, id) });
+
+/** Puts a loose chat into a project, when its first message is sent. For good: a chat can't leave its project or change it. Hidden chats stay hidden. */
+export function addToProject(state: ChatBarState, id: string, projectId: string): ChatBarState {
+  const at = state.items.findIndex((x) => x.type === 'chat' && x.id === id);
+  if (at < 0) return state;
+  const exists = state.items.some((x) => x.type === 'project' && x.id === projectId);
+  const items = exists
+    ? without(state.items, id).map((x) => (x.type === 'project' && x.id === projectId ? { ...x, chatIds: [id, ...x.chatIds] } : x))
+    : // The new ProjectTab takes the chat's place.
+      state.items.map((x, i): ChatBarItem => (i === at ? { type: 'project', id: projectId, chatIds: [id] } : x));
+  return settle({ ...state, items, openProjectId: state.currentId === id ? projectId : state.openProjectId });
+}
+
+/** Closes the chat window; the tab stays. */
+export const minimizeChat = (state: ChatBarState): ChatBarState => ({ ...state, currentId: null });
+
+/** Expands a ProjectTab, collapsing any other; or collapses it if it was the open one. */
+export const toggleProject = (state: ChatBarState, id: string): ChatBarState => ({ ...state, openProjectId: state.openProjectId === id ? null : id });
+
+/** New left-to-right order for the bar's own items, given as itemKey values. */
+export const reorderItems = (state: ChatBarState, keys: string[]): ChatBarState => ({
+  ...state,
+  items: keys.flatMap((k) => state.items.find((x) => itemKey(x) === k) ?? []),
+});
+
+/** New order for the chats in one project. Ids from outside it are ignored: a chat can't change project. */
+export const reorderProjectChats = (state: ChatBarState, projectId: string, ids: string[]): ChatBarState => ({
+  ...state,
+  items: state.items.map((x) => (x.type === 'project' && x.id === projectId ? { ...x, chatIds: ids.filter((y) => x.chatIds.includes(y)) } : x)),
+});
+
+/* ───────────────────────── Chat history ───────────────────────── */
+
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+
+/** 35min, 3h, 15d, 4w, 4mo, 2y */
+export function formatAge(at: number, now: number) {
+  const ms = Math.max(0, now - at);
+  const days = Math.floor(ms / DAY);
+  if (ms < MINUTE) return 'now';
+  if (ms < 60 * MINUTE) return `${Math.floor(ms / MINUTE)}min`;
+  if (days < 1) return `${Math.floor(ms / (60 * MINUTE))}h`;
+  if (days < 28) return `${days}d`;
+  if (days < 60) return `${Math.floor(days / 7)}w`;
+  if (days < 365) return `${Math.floor(days / 30)}mo`;
+  return `${Math.floor(days / 365)}y`;
+}
+
+/** Today and Yesterday follow the calendar; the rest count back in weeks. */
+export function historyGroup(at: number, now: number) {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  if (at >= midnight) return 'Today';
+  if (at >= new Date(midnight).setDate(new Date(midnight).getDate() - 1)) return 'Yesterday';
+  const days = Math.floor((now - at) / DAY);
+  if (days < 7) return 'Earlier this week';
+  if (days < 14) return 'Last week';
+  if (days < 21) return '2 weeks ago';
+  if (days < 28) return '3 weeks ago';
+  return 'Older';
+}
+
+/**
+ * Filters chats by title, keeping their order. If no title contains the text, letters only have to appear in order, so dropped letters still match
+ * ("lse rview" finds "Lease review").
+ */
+export function searchChats<T extends { title: string }>(chats: T[], query: string): T[] {
+  const text = query.trim().toLowerCase();
+  if (!text) return chats;
+  const letters = [...text.replace(/\s+/g, '')];
+  const exact = chats.filter((x) => x.title.toLowerCase().includes(text));
+  if (exact.length) return exact;
+  return chats.filter((x) => {
+    const title = x.title.toLowerCase();
+    let from = 0;
+    return letters.every((letter) => (from = title.indexOf(letter, from) + 1) > 0);
+  });
+}

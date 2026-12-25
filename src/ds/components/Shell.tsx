@@ -1,11 +1,12 @@
 import ButtonBase from '@mui/material/ButtonBase';
 import InputBase from '@mui/material/InputBase';
-import { useState, type ReactNode } from 'react';
-import { c, focusRing, fx, r, t } from '../foundations/css';
-import { AdvisorIcon, BrandLockup, Icon, type IconName } from '../icons/Icon';
+import { styled } from '@mui/material/styles';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { c, focusRing, fx, r, state, t } from '../foundations/css';
+import { AdvisorIcon, BrandLockup, Icon, LucideIcon, type IconName } from '../icons/Icon';
 import { AdvisorButton, Button, IconButton } from './Button';
 import { Switch } from './Inputs';
-import { Avatar, SidebarAccount, SidebarItem, SidebarSubItem } from './Navigation';
+import { Avatar, SidebarAccount, SidebarCollapse, SidebarItem, SidebarSubItem, type SidebarIcon } from './Navigation';
 import { Menu, MenuItem } from './Overlays';
 
 /* ───────────────────────── App bar ───────────────────────── */
@@ -49,27 +50,29 @@ export function AppBar({ title, type = 'page', actions, end = <AdvisorButton /> 
 export interface SidebarDestination {
   id: string;
   label: string;
-  icon: IconName | 'advisor';
+  icon: SidebarIcon | 'advisor';
+  /** Heading of the group this belongs to. Neighbours with the same group sit together; leave it out for no heading. */
+  group?: string;
   /** Sub-list (Repository locations). */
   children?: { id: string; label: string }[];
 }
 
 export const defaultDestinations: SidebarDestination[] = [
   { id: 'advisor', label: 'Advisor', icon: 'advisor' },
-  { id: 'library', label: 'Library', icon: 'menu_book' },
-  { id: 'triage', label: 'Triage', icon: 'move_to_inbox' },
-  { id: 'workspaces', label: 'Workspaces', icon: 'folder' },
+  { id: 'library', label: 'Library', icon: 'lucide/book-open' },
+  { id: 'triage', label: 'Triage', icon: 'lucide/inbox' },
+  { id: 'workspaces', label: 'Workspaces', icon: 'lucide/folder' },
   {
     id: 'repository',
     label: 'Repository',
-    icon: 'gpp_good',
+    icon: 'lucide/shield-check',
     children: [
       { id: 'repository/overview', label: 'Overview' },
       { id: 'repository/legal', label: 'Legal' },
       { id: 'repository/finance', label: 'Finance' },
     ],
   },
-  { id: 'reporting', label: 'Reporting', icon: 'bar_chart' },
+  { id: 'reporting', label: 'Reporting', icon: 'lucide/chart-no-axes-column' },
 ];
 
 export interface SidebarProps {
@@ -86,7 +89,18 @@ export interface SidebarProps {
   onHelp?: () => void;
 }
 
-/** Sidebar — the app's only navigation. 184px, white, one line-soft border on the right. */
+/** Runs of neighbouring destinations that share a group. */
+function groupDestinations(destinations: SidebarDestination[]) {
+  const groups: { label?: string; items: SidebarDestination[] }[] = [];
+  for (const d of destinations) {
+    const last = groups[groups.length - 1];
+    if (last && last.label === d.group) last.items.push(d);
+    else groups.push({ label: d.group, items: [d] });
+  }
+  return groups;
+}
+
+/** Sidebar — the app's only navigation. 210px, or 44px collapsed to icons. Fills its container's height and shows its background. */
 export function Sidebar({
   current,
   onNavigate,
@@ -94,79 +108,89 @@ export function Sidebar({
   account,
   showAdvisorButton = false,
   onAdvisorClick,
-  collapsed,
+  collapsed = false,
   onToggleCollapsed,
   onNotifications,
   onHelp,
 }: SidebarProps) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
-
-  if (collapsed) {
-    return (
-      <nav aria-label="Main" style={{ width: 52, flexShrink: 0, height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '8px 0', backgroundColor: c('bg/surface'), borderRight: `1px solid ${c('line/soft')}` }}>
-        <IconButton icon="menu" label="Expand navigation" onClick={onToggleCollapsed} />
-        <span style={{ height: 8 }} />
-        {destinations.map((d) => (
-          <IconButton
-            key={d.id}
-            icon={d.icon === 'advisor' ? 'advisor' : d.icon}
-            label={d.label}
-            size="medium"
-            iconSize={20}
-            active={current === d.id || current.startsWith(`${d.id}/`)}
-            onClick={() => onNavigate?.(d.id)}
-            sx={d.icon === 'advisor' ? { color: c('ai/default') } : undefined}
-          />
-        ))}
-      </nav>
-    );
-  }
+  const closeAccount = () => setAccountAnchor(null);
 
   return (
-    <nav aria-label="Main" style={{ width: 184, flexShrink: 0, height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: c('bg/surface'), borderRight: `1px solid ${c('line/soft')}`, overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '8px 8px 8px 13px' }}>
-        <IconButton icon="menu" label="Collapse navigation" onClick={onToggleCollapsed} />
-        <BrandLockup height={20} />
+    <nav
+      aria-label="Main"
+      style={{ width: collapsed ? 44 : 210, flexShrink: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', padding: collapsed ? '6px 0' : '6px 6px 0' }}
+    >
+      {/* Collapsed, the 6px side inset sits on each part instead, so the scroll area doesn't clip focus rings. */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', flexShrink: 0, height: 46, padding: collapsed ? '8px 6px' : '8px 8px 8px 14px' }}>
+        {collapsed ? null : <BrandLockup height={14} />}
+        <SidebarCollapse key="collapse" inHeader collapsed={collapsed} onClick={onToggleCollapsed} />
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 10px 0 7px' }}>
-        {destinations.map((d) => {
-          const isOpen = expanded[d.id] ?? current.startsWith(`${d.id}/`);
-          return (
-            <div key={d.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <SidebarItem
-                icon={d.icon === 'advisor' ? <AdvisorIcon size={20} /> : d.icon}
-                label={d.label}
-                selected={current === d.id}
-                expandable={!!d.children}
-                expanded={isOpen}
-                onExpandClick={() => setExpanded((s) => ({ ...s, [d.id]: !isOpen }))}
-                onClick={() => onNavigate?.(d.id)}
-              />
-              {d.children && isOpen ? (
-                <div style={{ display: 'flex', flexDirection: 'column', paddingLeft: 25 }}>
-                  {d.children.map((s) => (
-                    <SidebarSubItem key={s.id} label={s.label} selected={current === s.id} onClick={() => onNavigate?.(s.id)} />
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
+        {groupDestinations(destinations).map((g, i) => (
+          <div
+            key={`${g.label ?? ''}-${i}`}
+            role={g.label ? 'group' : undefined}
+            aria-label={g.label}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+              ...(collapsed ? { margin: '0 6px', padding: '8px 0 20px', borderTop: `1px solid ${state.line}` } : { padding: '2px 6px 20px' }),
+            }}
+          >
+            {g.label && !collapsed ? (
+              <span aria-hidden title={g.label} style={{ ...t('Small/Chip'), color: c('text/faint'), padding: '10px 8px 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {g.label}
+              </span>
+            ) : null}
+            {g.items.map((d) => {
+              const childIsCurrent = current.startsWith(`${d.id}/`);
+              const isOpen = !collapsed && !!d.children && (expanded[d.id] ?? childIsCurrent);
+              return (
+                <Fragment key={d.id}>
+                  <SidebarItem
+                    icon={d.icon === 'advisor' ? <AdvisorIcon size={16} /> : d.icon}
+                    label={d.label}
+                    iconOnly={collapsed}
+                    // With its sub-list out of sight, the parent marks where you are.
+                    selected={current === d.id || (childIsCurrent && !isOpen)}
+                    expandable={!!d.children}
+                    expanded={isOpen}
+                    onExpandClick={() => setExpanded((s) => ({ ...s, [d.id]: !isOpen }))}
+                    onClick={() => onNavigate?.(d.id)}
+                  />
+                  {d.children && isOpen ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '4px 0 2px 25px' }}>
+                      {d.children.map((s) => (
+                        <SidebarSubItem key={s.id} label={s.label} selected={current === s.id} onClick={() => onNavigate?.(s.id)} />
+                      ))}
+                    </div>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
-      <div style={{ flex: 1 }} />
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '9px 10px 8px 7px', borderTop: `1px solid ${c('line/soft')}` }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          {showAdvisorButton ? <AdvisorButton onClick={onAdvisorClick} /> : null}
-          <span style={{ flex: 1 }} />
-          <IconButton icon="notifications" label="Notifications" onClick={onNotifications} />
-          <IconButton icon="help" label="Help" onClick={onHelp} />
-        </div>
-        <SidebarAccount name={account.name} organization={account.organization} onClick={(e) => setAccountAnchor(e.currentTarget)} />
-        <Menu anchorEl={accountAnchor} open={!!accountAnchor} onClose={() => setAccountAnchor(null)} anchorOrigin={{ vertical: 'top', horizontal: 'left' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flexShrink: 0, padding: collapsed ? '9px 6px 8px' : '9px 10px 8px 7px' }}>
+        {showAdvisorButton && !collapsed ? (
+          <div style={{ display: 'flex' }}>
+            <AdvisorButton onClick={onAdvisorClick} />
+          </div>
+        ) : null}
+        <SidebarAccount
+          compact={collapsed}
+          name={account.name}
+          organization={account.organization}
+          onNotifications={onNotifications}
+          aria-expanded={!!accountAnchor}
+          onClick={(e) => setAccountAnchor(e.currentTarget)}
+        />
+        <Menu anchorEl={accountAnchor} open={!!accountAnchor} onClose={closeAccount} anchorOrigin={{ vertical: 'top', horizontal: 'left' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
           <li style={{ listStyle: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px' }}>
             <Avatar initials={account.name.slice(0, 1)} size={32} />
             <span style={{ display: 'flex', flexDirection: 'column' }}>
@@ -174,13 +198,23 @@ export function Sidebar({
               <span style={{ ...t('Small/Caption'), color: c('text/secondary') }}>{account.organization}</span>
             </span>
           </li>
-          <MenuItem icon="settings" onClick={() => setAccountAnchor(null)}>
+          <MenuItem icon="settings" onClick={closeAccount}>
             Settings
           </MenuItem>
-          <MenuItem icon="domain" onClick={() => setAccountAnchor(null)}>
+          <MenuItem icon="domain" onClick={closeAccount}>
             Switch organization
           </MenuItem>
-          <MenuItem icon="arrow_back" onClick={() => setAccountAnchor(null)}>
+          {/* The footer no longer has room for Help, so it lives here. */}
+          <MenuItem
+            icon="help"
+            onClick={() => {
+              closeAccount();
+              onHelp?.();
+            }}
+          >
+            Help
+          </MenuItem>
+          <MenuItem icon="arrow_back" onClick={closeAccount}>
             Sign out
           </MenuItem>
         </Menu>
@@ -191,8 +225,12 @@ export function Sidebar({
 
 /* ───────────────────────── Composer ───────────────────────── */
 
-export type Effort = 'quick' | 'standard' | 'deep';
-const effortLabel: Record<Effort, string> = { quick: 'Quick', standard: 'Standard', deep: 'Deep' };
+export type Effort = 'quick' | 'standard' | 'detailed';
+const efforts: Record<Effort, { label: string; icon: IconName; description: string }> = {
+  quick: { label: 'Quick', icon: 'rocket_launch', description: 'Fastest responses with lighter models.' },
+  standard: { label: 'Standard', icon: 'sms', description: 'Balanced speed and depth. The most capable models handle drafting.' },
+  detailed: { label: 'Detailed', icon: 'biotech', description: 'Deepest reasoning with the most capable models throughout.' },
+};
 
 export interface ComposerProps {
   value: string;
@@ -228,6 +266,7 @@ export function Composer({
   width = 712,
 }: ComposerProps) {
   const [effortAnchor, setEffortAnchor] = useState<HTMLElement | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const canSend = value.trim().length > 0 && !busy;
   const send = () => canSend && onSend(value.trim());
 
@@ -239,10 +278,10 @@ export function Composer({
         display: 'flex',
         flexDirection: 'column',
         gap: 12,
-        padding: '11px 9px 9px',
+        padding: '9px 7px 5px',
         borderRadius: r('lg'),
         backgroundColor: c('bg/surface'),
-        boxShadow: `inset 0 0 0 1px ${c('line/input')}, ${fx('Elevation/Composer')}`,
+        boxShadow: `inset 0 0 0 1px ${c('line/soft')}, ${fx('Elevation/Composer')}`,
       }}
     >
       <InputBase
@@ -258,7 +297,7 @@ export function Composer({
         }}
         placeholder={placeholder}
         inputProps={{ 'aria-label': 'Request' }}
-        sx={{ ...t('Body/Reading'), color: c('text/default'), px: '4px', py: 0, '& textarea': { p: 0 }, '& textarea::placeholder': { color: c('text/muted'), opacity: 1 } }}
+        sx={{ ...t('Body/Reading'), color: c('text/default'), px: '4px', py: 0, '& textarea': { p: 0 }, '& textarea::placeholder': { color: c('text/faint'), opacity: 1 } }}
       />
 
       {attachments.length ? (
@@ -274,49 +313,117 @@ export function Composer({
       ) : null}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-        <ButtonBase
-          component="label"
-          sx={{
-            display: 'inline-flex',
-            gap: '6px',
-            height: 28,
-            px: '10px',
-            borderRadius: r('sm'),
-            backgroundColor: c('bg/surface'),
-            boxShadow: `inset 0 0 0 1px ${c('line/default')}`,
-            ...t('Small/Label strong'),
-            color: c('text/secondary'),
-            cursor: 'pointer',
-            '&:hover': { backgroundColor: c('bg/hover') },
-            '&:focus-within': focusRing,
+        <IconButton icon={<LucideIcon name="paperclip" />} label="Attach file" size="medium" onClick={() => fileInput.current?.click()} />
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            onAttach?.(Array.from(e.target.files ?? []));
+            // Lets the same file be picked again after it was removed.
+            e.target.value = '';
           }}
-        >
-          <Icon name="attach_file" size={18} />
-          Attach file
-          <input type="file" multiple hidden onChange={(e) => onAttach?.(Array.from(e.target.files ?? []))} />
-        </ButtonBase>
-        <span style={{ width: 2 }} />
+        />
         <Switch checked={auto} onChange={onAutoChange} label="Auto" />
         <span style={{ flex: 1 }} />
-        <Button variant="text" size="small" endIcon="arrow_drop_down" aria-haspopup="menu" onClick={(e) => setEffortAnchor(e.currentTarget)}>
-          {effortLabel[effort]}
+        <Button variant="text" size="small" endIcon="arrow_drop_down" aria-haspopup="menu" aria-expanded={!!effortAnchor} aria-label={`Effort: ${efforts[effort].label}`} onClick={(e) => setEffortAnchor(e.currentTarget)}>
+          {efforts[effort].label}
         </Button>
-        <Menu anchorEl={effortAnchor} open={!!effortAnchor} onClose={() => setEffortAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-          {(Object.keys(effortLabel) as Effort[]).map((e) => (
+        {/* Opens upward: the composer sits at the bottom of a chat. */}
+        <Menu
+          anchorEl={effortAnchor}
+          open={!!effortAnchor}
+          onClose={() => setEffortAnchor(null)}
+          anchorOrigin={{ vertical: -4, horizontal: 'right' }}
+          transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          PaperProps={{ sx: { width: 240, mt: 0 } }}
+        >
+          {(Object.keys(efforts) as Effort[]).map((e) => (
             <MenuItem
               key={e}
+              icon={efforts[e].icon}
               selected={e === effort}
+              description={efforts[e].description}
+              sx={{ gap: '14px', padding: '8px 12px', whiteSpace: 'normal' }}
               onClick={() => {
                 onEffortChange(e);
                 setEffortAnchor(null);
               }}
             >
-              {effortLabel[e]}
+              {efforts[e].label}
             </MenuItem>
           ))}
         </Menu>
-        <IconButton icon="arrow_upward" label="Send" size="medium" disabled={!canSend} onClick={send} />
+        <IconButton icon={<LucideIcon name="arrow-up" />} label="Send" size="medium" disabled={!canSend} onClick={send} />
       </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Composer group ───────────────────────── */
+
+export interface ComposerGroupProps {
+  /** The Composer, at width 100%. */
+  children: ReactNode;
+  projects?: { id: string; name: string }[];
+  /** The project picked for a chat that hasn't started yet. */
+  projectId?: string;
+  /** Shows the project row, for a chat with no messages yet. Leave it out once the chat has started: its project is then permanent and shown in the header. */
+  onProjectChange?: (id: string | undefined) => void;
+}
+
+/** ComposerCTA (Figma 2078:33289) — the 24px button under the composer. */
+const ComposerCTA = styled(ButtonBase)({
+  height: 24,
+  minWidth: 0,
+  gap: 6,
+  padding: 4,
+  borderRadius: r('sm'),
+  ...t('Small/Chip'),
+  color: c('text/muted'),
+  '&:hover, &[aria-expanded=true]': { backgroundColor: state.hover },
+  '&.Mui-focusVisible': focusRing,
+});
+
+/** Composer group (Figma 2078:32610) — the Composer, and until the first message, the project the chat will start in. */
+export function ComposerGroup({ children, projects = [], projectId, onProjectChange }: ComposerGroupProps) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const project = onProjectChange && projects.find((x) => x.id === projectId);
+  return (
+    <div style={{ padding: '0 6px 6px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: 4, borderRadius: 10, backgroundImage: project ? `linear-gradient(${c('bg/raised')}, ${c('bg/selected')})` : undefined }}>
+        {children}
+        {onProjectChange ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: project ? '2px 4px 0 6px' : '2px 4px 0' }}>
+            <ComposerCTA aria-haspopup="menu" aria-expanded={!!anchor} aria-label={project ? `Project: ${project.name}. Change project` : undefined} onClick={(e) => setAnchor(e.currentTarget)}>
+              <LucideIcon name={project ? 'folder-open' : 'plus'} size={14} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project?.name ?? 'Add to Project'}</span>
+            </ComposerCTA>
+            <span style={{ flex: 1 }} />
+            {project ? <IconButton icon={<LucideIcon name="x" size={14} />} label={`Don't use ${project.name}`} sx={{ width: 24, height: 24, color: c('text/muted') }} onClick={() => onProjectChange(undefined)} /> : null}
+          </div>
+        ) : null}
+      </div>
+      {onProjectChange ? (
+        <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: -4, horizontal: 'left' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }} PaperProps={{ sx: { mt: 0, maxWidth: 320, maxHeight: 320 } }}>
+          {projects.map((x) => (
+            <MenuItem
+              key={x.id}
+              selected={x.id === projectId}
+              onClick={() => {
+                setAnchor(null);
+                if (x.id !== projectId) onProjectChange(x.id);
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <LucideIcon name={x.id === projectId ? 'folder-open' : 'folder'} color="text/secondary" />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.name}</span>
+              </span>
+            </MenuItem>
+          ))}
+        </Menu>
+      ) : null}
     </div>
   );
 }

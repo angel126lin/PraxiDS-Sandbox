@@ -1,7 +1,7 @@
 import ButtonBase from '@mui/material/ButtonBase';
 import { styled } from '@mui/material/styles';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
-import { c, focusRing, r, t } from '../foundations/css';
+import { c, focusRing, r, state, stateLayer, t } from '../foundations/css';
 import type { ColorToken } from '../foundations/tokens';
 import { Icon, type IconName } from '../icons/Icon';
 import { Button, IconButton, type ButtonProps } from './Button';
@@ -166,7 +166,7 @@ export function Table({ head, children }: { head: ReactNode; children: ReactNode
   );
 }
 
-export const TableRow = styled('tr')({ '&:hover td': { backgroundColor: c('bg/hover') } });
+export const TableRow = styled('tr')({ '&:hover td': { backgroundColor: state.hover } });
 
 /* ───────────────────────── Count badge ───────────────────────── */
 
@@ -293,7 +293,8 @@ export function Dropzone({ onFiles, accept, multiple = true }: DropzoneProps) {
         padding: '20px 16px',
         borderRadius: r('lg'),
         border: `1px dashed ${c('line/strong')}`,
-        backgroundColor: over ? c('bg/hover') : c('bg/sunken'),
+        backgroundColor: c('bg/sunken'),
+        backgroundImage: over ? stateLayer('active') : undefined,
       }}
     >
       <Icon name="upload_file" size={24} color="text/tertiary" />

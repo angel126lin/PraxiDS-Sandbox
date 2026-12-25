@@ -1,15 +1,16 @@
-import '@fontsource-variable/roboto/wght.css';
-import '@fontsource-variable/roboto/wght-italic.css';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/inter/wght-italic.css';
 import '@fontsource/ibm-plex-mono/400.css';
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import CssBaseline from '@mui/material/CssBaseline';
 import GlobalStyles from '@mui/material/GlobalStyles';
 import { ThemeProvider, createTheme, type Theme } from '@mui/material/styles';
-import { color, elevation, fontFamily, radius, textStyles, type TextStyleName } from './tokens';
+import { color, colorModes, defaultColorMode, elevation, fontFamily, radius, textStyles, type ColorMode, type TextStyleName } from './tokens';
 import { buildCssVariables, c, t } from './css';
+import { PopTransition } from './motion';
 
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = ColorMode;
 
 /** MUI theme for one Color mode. Components read CSS vars, so this mainly feeds MUI internals. */
 export function createPraxiTheme(mode: ThemeMode): Theme {
@@ -26,7 +27,8 @@ export function createPraxiTheme(mode: ThemeMode): Theme {
 
   return createTheme({
     palette: {
-      mode,
+      // MUI only knows light and dark; Stone is a light palette.
+      mode: mode === 'dark' ? 'dark' : 'light',
       primary: { main: k['accent/default'], dark: k['accent/hover'], contrastText: k['accent/on-accent'] },
       secondary: { main: k['control/default'] },
       error: { main: k['status/danger'] },
@@ -86,14 +88,32 @@ export function createPraxiTheme(mode: ThemeMode): Theme {
       MuiTypography: { defaultProps: { variantMapping } },
       MuiButtonBase: { defaultProps: { disableRipple: true } },
       MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
+      // Menu is a Popover too.
+      MuiPopover: { defaultProps: { TransitionComponent: PopTransition } },
       MuiTooltip: {
         styleOverrides: {
           tooltip: { ...t('Small/Tooltip'), backgroundColor: c('overlay/tooltip'), color: c('overlay/on-tooltip'), borderRadius: radius['radius/sm'], padding: '4px 8px' },
         },
       },
-      MuiBackdrop: { styleOverrides: { root: { backgroundColor: c('bg/scrim') } } },
+      // Menus and popovers use an invisible backdrop; only dialogs dim the page.
+      MuiBackdrop: { styleOverrides: { root: { backgroundColor: c('bg/scrim') }, invisible: { backgroundColor: 'transparent' } } },
     },
   });
+}
+
+/**
+ * Interaction fills and lines: the theme's ink at low alpha. Hover 5%, active 10%.
+ * Figma: state/hover, state/active and state/line in the Color collection.
+ */
+const stateInk: Record<ThemeMode, { ink: string; line: number }> = {
+  stone: { ink: '28, 25, 23', line: 0.08 },
+  light: { ink: '16, 24, 40', line: 0.08 },
+  dark: { ink: '227, 229, 233', line: 0.12 },
+};
+
+function stateVariables(mode: ThemeMode) {
+  const { ink, line } = stateInk[mode];
+  return { '--state-hover': `rgba(${ink}, 0.05)`, '--state-active': `rgba(${ink}, 0.1)`, '--state-line': `rgba(${ink}, ${line})` };
 }
 
 /* ───────────────────────── Provider ───────────────────────── */
@@ -101,6 +121,7 @@ export function createPraxiTheme(mode: ThemeMode): Theme {
 interface ModeContextValue {
   mode: ThemeMode;
   setMode: (m: ThemeMode) => void;
+  /** Dark ↔ Light. From Stone it goes to Dark; use setMode to return to Stone. */
   toggleMode: () => void;
 }
 const ModeContext = createContext<ModeContextValue | null>(null);
@@ -112,15 +133,33 @@ export function useThemeMode() {
 }
 
 const STORAGE_KEY = 'praxi-ds-mode';
+const STONE_MIGRATION_KEY = 'praxi-ds-mode-stone-migrated';
 
-export function PraxiThemeProvider({ children, defaultMode = 'light' }: { children: ReactNode; defaultMode?: ThemeMode }) {
-  const [mode, setMode] = useState<ThemeMode>(() => (localStorage.getItem(STORAGE_KEY) as ThemeMode) || defaultMode);
+/**
+ * Runs once per browser. Before Stone, the fallback (Light) was saved on every load, so a saved
+ * "light" from then doesn't mean anyone chose it. Drop it; a Light picked from now on is kept.
+ */
+function migrateToStone() {
+  if (localStorage.getItem(STONE_MIGRATION_KEY)) return;
+  if (localStorage.getItem(STORAGE_KEY) === 'light') localStorage.removeItem(STORAGE_KEY);
+  localStorage.setItem(STONE_MIGRATION_KEY, '1');
+}
+
+/** The saved theme, or null when there is none (or it isn't a mode we know). */
+function savedMode(): ThemeMode | null {
+  migrateToStone();
+  const saved = localStorage.getItem(STORAGE_KEY);
+  return colorModes.find((m) => m === saved) ?? null;
+}
+
+export function PraxiThemeProvider({ children, defaultMode = defaultColorMode }: { children: ReactNode; defaultMode?: ThemeMode }) {
+  const [mode, setMode] = useState<ThemeMode>(() => savedMode() ?? defaultMode);
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, mode);
     document.documentElement.dataset.theme = mode;
   }, [mode]);
   const theme = useMemo(() => createPraxiTheme(mode), [mode]);
-  const value = useMemo(() => ({ mode, setMode, toggleMode: () => setMode((m) => (m === 'light' ? 'dark' : 'light')) }), [mode]);
+  const value = useMemo(() => ({ mode, setMode, toggleMode: () => setMode((m) => (m === 'dark' ? 'light' : 'dark')) }), [mode]);
 
   return (
     <ModeContext.Provider value={value}>
@@ -128,8 +167,11 @@ export function PraxiThemeProvider({ children, defaultMode = 'light' }: { childr
         <CssBaseline />
         <GlobalStyles
           styles={{
-            ':root': buildCssVariables('light'),
-            '[data-theme="dark"]': { ...buildCssVariables('dark'), colorScheme: 'dark' },
+            // Registered, so it can be transitioned. A gradient can't.
+            '@property --layer': { syntax: '"<color>"', inherits: 'false', initialValue: 'transparent' },
+            ':root': { ...buildCssVariables('stone'), ...stateVariables('stone') },
+            '[data-theme="light"]': { ...buildCssVariables('light'), ...stateVariables('light') },
+            '[data-theme="dark"]': { ...buildCssVariables('dark'), ...stateVariables('dark'), colorScheme: 'dark' },
             body: { ...t('Body/Default'), color: c('text/default'), backgroundColor: c('bg/app'), WebkitFontSmoothing: 'antialiased' },
           }}
         />

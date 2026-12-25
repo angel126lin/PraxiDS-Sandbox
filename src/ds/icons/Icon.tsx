@@ -1,9 +1,11 @@
 import { forwardRef, type SVGProps } from 'react';
 import { brandLockup, brandMark, iconPaths, type IconName } from './paths';
 import { c } from '../foundations/css';
-import type { ColorToken } from '../foundations/tokens';
+import { iconStroke, type ColorToken } from '../foundations/tokens';
+import { lucidePaths, type LucideIconName } from './lucide';
 
-export type { IconName };
+export type { IconName, LucideIconName };
+export const lucideIconNames = Object.keys(lucidePaths) as LucideIconName[];
 export const iconNames = Object.keys(iconPaths) as IconName[];
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'color' | 'name' | 'ref'> {
@@ -33,6 +35,37 @@ export const Icon = forwardRef<SVGSVGElement, IconProps>(function Icon({ name, s
     >
       {title ? <title>{title}</title> : null}
       <g dangerouslySetInnerHTML={{ __html: iconPaths[name] }} />
+    </svg>
+  );
+});
+
+export interface LucideIconProps extends Omit<IconProps, 'name'> {
+  name: LucideIconName;
+  /** icon-stroke token: S 1, M 1.25, L 1.5. In px on screen, whatever the glyph size. */
+  stroke?: 'S' | 'M' | 'L';
+}
+
+/** lucide{icon=<name>} — the stroked icon set. Figma draws it at 16px, or 14px in SidebarCollapse. */
+export const LucideIcon = forwardRef<SVGSVGElement, LucideIconProps>(function LucideIcon({ name, size = 16, stroke = 'M', color, title, style, ...rest }, ref) {
+  return (
+    <svg
+      ref={ref}
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={(iconStroke[`icon-stroke/${stroke}`] * 16) / size}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden={title ? undefined : true}
+      role={title ? 'img' : undefined}
+      style={{ flexShrink: 0, display: 'block', color: color ? c(color) : undefined, ...style }}
+      {...rest}
+    >
+      {title ? <title>{title}</title> : null}
+      <path d={lucidePaths[name]} />
     </svg>
   );
 });

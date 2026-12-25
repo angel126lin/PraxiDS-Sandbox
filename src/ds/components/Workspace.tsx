@@ -1,9 +1,14 @@
 // Project workspace — the Figma "Project workspace" section (151:381) on the Components page.
+// Document content only: Figma's paper page and font menu keep Roboto. The interface is Inter.
+import '@fontsource-variable/roboto/wght.css';
+import '@fontsource-variable/roboto/wght-italic.css';
+
 import ButtonBase, { type ButtonBaseProps } from '@mui/material/ButtonBase';
 import MuiTooltip, { type TooltipProps } from '@mui/material/Tooltip';
 import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { ColorToken } from '../foundations/tokens';
-import { c, focusRing, r, t } from '../foundations/css';
+import { c, focusRing, r, state, stateLayer, t } from '../foundations/css';
+import { duration, easeOut } from '../foundations/motion';
 import { BrandMark, Icon, type IconName } from '../icons/Icon';
 import { AdvisorPanelHeader, type AdvisorPanelHeaderProps } from './Advisor';
 import { Button, IconButton } from './Button';
@@ -87,7 +92,7 @@ export interface ProjectTabProps {
   onClose?: () => void;
 }
 
-/** Project/Tab — Rest, Hover (bg/hover), Selected (raised, line/input on three sides), Draft, Advisor working. */
+/** Project/Tab — Rest, Hover (state/hover), Selected (raised, line/input on three sides), Draft, Advisor working. */
 export function ProjectTab({ icon, label, selected, draft, working, closable = true, selectedFill = 'bg/surface', onClick, onClose }: ProjectTabProps) {
   const labelColor: ColorToken = working ? 'ai/text' : draft ? 'text/muted' : selected ? 'text/default' : 'text/secondary';
   return (
@@ -110,7 +115,7 @@ export function ProjectTab({ icon, label, selected, draft, working, closable = t
           boxShadow: selected ? `inset 1px 0 0 ${c('line/input')}, inset -1px 0 0 ${c('line/input')}, inset 0 1px 0 ${c('line/input')}` : undefined,
           cursor: 'pointer',
           '& .close': { display: selected || working || draft ? 'inline-flex' : 'none' },
-          '&:hover': selected ? {} : { backgroundColor: c('bg/hover'), '& .label': { color: working ? c('ai/text') : c('text/default') } },
+          '&:hover': selected ? {} : { backgroundColor: state.hover, '& .label': { color: working ? c('ai/text') : c('text/default') } },
           '&:hover .close': { display: closable ? 'inline-flex' : 'none' },
           '&.Mui-focusVisible': focusRing,
         }}
@@ -127,7 +132,7 @@ export function ProjectTab({ icon, label, selected, draft, working, closable = t
               e.stopPropagation();
               onClose?.();
             }}
-            sx={{ width: 18, height: 18, borderRadius: r('xs'), color: c('text/secondary'), '&:hover': { backgroundColor: c('bg/active'), color: c('text/default') }, '&.Mui-focusVisible': focusRing }}
+            sx={{ width: 18, height: 18, borderRadius: r('xs'), color: c('text/secondary'), '&:hover': { backgroundColor: state.active, color: c('text/default') }, '&.Mui-focusVisible': focusRing }}
           >
             <Icon name="close" size={14} />
           </ButtonBase>
@@ -194,7 +199,7 @@ export function TreeRow({ icon, name, last, onClick, onSettings }: TreeRowProps)
         role="button"
         tabIndex={0}
         onClick={onClick}
-        sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '9px', px: '8px', borderRadius: r('sm'), '& .settings': { display: 'none' }, '&:hover, &.Mui-focusVisible': { backgroundColor: c('bg/hover') }, '&:hover .settings, &.Mui-focusVisible .settings': { display: 'inline-flex' }, '&.Mui-focusVisible': focusRing }}
+        sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '9px', px: '8px', borderRadius: r('sm'), '& .settings': { display: 'none' }, '&:hover, &.Mui-focusVisible': { backgroundColor: state.hover }, '&:hover .settings, &.Mui-focusVisible .settings': { display: 'inline-flex' }, '&.Mui-focusVisible': focusRing }}
       >
         <span style={{ width: 19, display: 'inline-flex', justifyContent: 'center', flexShrink: 0 }}>
           <Icon name={icon} size={17} color="text/secondary" />
@@ -219,7 +224,7 @@ export function TreeRow({ icon, name, last, onClick, onSettings }: TreeRowProps)
 /** Overview/Item row — a top-level item in Overview: 32px, 17px glyph, Small/Label. */
 export function OverviewItemRow({ icon, name, onClick }: { icon: IconName; name: string; onClick?: () => void }) {
   return (
-    <ButtonBase onClick={onClick} sx={{ width: '100%', height: 32, display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '9px', px: '10px', borderRadius: r('sm'), textAlign: 'left', '&:hover': { backgroundColor: c('bg/hover') }, '&.Mui-focusVisible': focusRing }}>
+    <ButtonBase onClick={onClick} sx={{ width: '100%', height: 32, display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '9px', px: '10px', borderRadius: r('sm'), textAlign: 'left', '&:hover': { backgroundColor: state.hover }, '&.Mui-focusVisible': focusRing }}>
       <span style={{ width: 19, display: 'inline-flex', justifyContent: 'center', flexShrink: 0 }}>
         <Icon name={icon} size={17} color="text/secondary" />
       </span>
@@ -241,7 +246,7 @@ export function WorkpaperCard({ kind, title, items = [], onOpen, onItemClick }: 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', padding: 1, borderRadius: r('md'), backgroundColor: c('bg/surface'), boxShadow: border('line/default'), overflow: 'hidden' }}>
       <div style={{ padding: 6 }}>
-        <ButtonBase onClick={onOpen} sx={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '12px', p: '8px', borderRadius: r('sm'), textAlign: 'left', '&:hover': { backgroundColor: c('bg/hover') }, '&.Mui-focusVisible': focusRing }}>
+        <ButtonBase onClick={onOpen} sx={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '12px', p: '8px', borderRadius: r('sm'), textAlign: 'left', '&:hover': { backgroundColor: state.hover }, '&.Mui-focusVisible': focusRing }}>
           <span style={{ width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <WorkpaperGraphic kind={kind} />
           </span>
@@ -268,7 +273,7 @@ export interface EntryDropdownProps extends Omit<ButtonBaseProps, 'children' | '
   open?: boolean;
 }
 
-/** Overview/Entry dropdown — 56px entry point (Create workpaper). Hover and Open: bg/hover with line/strong. */
+/** Overview/Entry dropdown — 56px entry point (Create workpaper). Hover: state/hover; Open: state/active; both with line/strong. */
 export function EntryDropdown({ icon = 'note_add', title, helper, open, sx, ...rest }: EntryDropdownProps) {
   return (
     <ButtonBase
@@ -284,9 +289,10 @@ export function EntryDropdown({ icon = 'note_add', title, helper, open, sx, ...r
           p: '10px 16px',
           textAlign: 'left',
           borderRadius: r('sm'),
-          backgroundColor: open ? c('bg/hover') : c('bg/surface'),
+          backgroundColor: c('bg/surface'),
+          backgroundImage: open ? stateLayer('active') : undefined,
           boxShadow: border(open ? 'line/strong' : 'line/input'),
-          '&:hover': { backgroundColor: c('bg/hover'), boxShadow: border('line/strong') },
+          '&:hover': { backgroundImage: stateLayer(open ? 'active' : 'hover'), boxShadow: border('line/strong') },
           '&.Mui-focusVisible': focusRing,
         },
         ...(Array.isArray(sx) ? sx : [sx]),
@@ -329,8 +335,8 @@ export function EntryMenuRow({ kind = 'document', label, hint, footer, icon = 'w
           textAlign: 'left',
           backgroundColor: footer ? c('bg/sunken') : 'transparent',
           boxShadow: `inset 0 1px 0 ${c('line/default')}`,
-          '&:hover': { backgroundColor: footer ? c('bg/active') : c('bg/hover') },
-          '&.Mui-focusVisible': { backgroundColor: c('bg/hover') },
+          '&:hover': { backgroundImage: stateLayer('hover') },
+          '&.Mui-focusVisible': { backgroundImage: stateLayer('active') },
           '&.Mui-disabled': { opacity: 0.5 },
         },
         ...(Array.isArray(sx) ? sx : [sx]),
@@ -377,7 +383,7 @@ export function CreateWorkpaperMenu({ onCreate, disabledKinds = [], footerLabel 
 
 /* ───────────────────────── Toolbar button ───────────────────────── */
 
-/** Overview/Toolbar button — 30px outlined: bg/surface + line/input; Hover bg/hover + accent/border. */
+/** Overview/Toolbar button — 30px outlined: bg/surface + line/input; Hover state/hover + accent/border. */
 export function ToolbarButton({ icon, label, ...rest }: Omit<ButtonBaseProps, 'children'> & { icon: IconName; label: ReactNode }) {
   return (
     <ButtonBase
@@ -393,7 +399,7 @@ export function ToolbarButton({ icon, label, ...rest }: Omit<ButtonBaseProps, 'c
         ...t('Small/Label strong'),
         color: c('text/default'),
         whiteSpace: 'nowrap',
-        '&:hover': { backgroundColor: c('bg/hover'), boxShadow: border('accent/border') },
+        '&:hover': { backgroundImage: stateLayer('hover'), boxShadow: border('accent/border') },
         '&.Mui-focusVisible': focusRing,
         '&.Mui-disabled': { opacity: 0.5 },
       }}
@@ -432,7 +438,7 @@ export function FileTreeRow({ type, name, open, status, depth = 0, onClick, onMo
       tabIndex={0}
       onClick={onClick}
       onKeyDown={(e: KeyboardEvent) => e.key === 'Enter' && onClick?.()}
-      sx={{ width: '100%', minHeight: 36, display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '10px', p: '8px 14px', textAlign: 'left', cursor: 'pointer', '& .more': { display: 'none' }, '&:hover': { backgroundColor: c('bg/hover') }, '&:hover .more, & .more[aria-expanded="true"]': { display: 'inline-flex' }, '&.Mui-focusVisible': { backgroundColor: c('bg/hover') } }}
+      sx={{ width: '100%', minHeight: 36, display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '10px', p: '8px 14px', textAlign: 'left', cursor: 'pointer', '& .more': { display: 'none' }, '&:hover': { backgroundColor: state.hover }, '&:hover .more, & .more[aria-expanded="true"]': { display: 'inline-flex' }, '&.Mui-focusVisible': { backgroundColor: state.hover } }}
     >
       <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 9, paddingLeft: depth * 21 }}>
         <span style={{ width: 12, display: 'inline-flex', justifyContent: 'center', flexShrink: 0, opacity: folder ? 1 : 0 }}>
@@ -450,7 +456,7 @@ export function FileTreeRow({ type, name, open, status, depth = 0, onClick, onMo
             e.stopPropagation();
             onMore(e.currentTarget);
           }}
-          sx={{ width: 24, height: 24, borderRadius: r('xs'), color: c('text/secondary'), '&:hover': { backgroundColor: c('bg/active') }, '&.Mui-focusVisible': focusRing }}
+          sx={{ width: 24, height: 24, borderRadius: r('xs'), color: c('text/secondary'), '&:hover': { backgroundColor: state.active }, '&.Mui-focusVisible': focusRing }}
         >
           <Icon name="more_horiz" size={18} />
         </ButtonBase>
@@ -601,7 +607,7 @@ export function WorkflowsCard({
         <span style={{ ...t('Body/Strong'), color: c('text/default') }}>{title}</span>
         <span style={{ ...t('Body/Default'), color: c('text/secondary') }}>{description}</span>
       </span>
-      <ButtonBase onClick={onRun} sx={{ height: 28, display: 'inline-flex', gap: '6px', pl: '12px', pr: '10px', borderRadius: r('sm'), backgroundColor: c('ai/default'), ...t('Body/Tab label'), color: c('media/on-media'), whiteSpace: 'nowrap', '&:hover': { filter: 'brightness(1.08)' }, '&.Mui-focusVisible': focusRing, marginLeft: 48 }}>
+      <ButtonBase onClick={onRun} sx={{ height: 28, display: 'inline-flex', gap: '6px', pl: '12px', pr: '10px', borderRadius: r('sm'), backgroundColor: c('ai/default'), ...t('Body/Tab label'), color: c('media/on-media'), whiteSpace: 'nowrap', '&:hover': { filter: 'brightness(1.08)' }, '&.Mui-focusVisible': focusRing }}>
         {action}
         <Icon name="arrow_forward" size={18} />
       </ButtonBase>
@@ -609,41 +615,21 @@ export function WorkflowsCard({
   );
 }
 
-export interface AdvisorPanelProps extends Omit<AdvisorPanelHeaderProps, 'scope'> {
-  scope?: AdvisorPanelHeaderProps['scope'];
+export interface AdvisorPanelProps extends AdvisorPanelHeaderProps {
   /** Thread, or a Workflows card for a new conversation. */
   children: ReactNode;
-  /** The Composer, at the panel's width. */
+  /** A ComposerGroup. */
   composer: ReactNode;
-  /** Scope button under the composer (General, Project…). */
-  advisorScope?: string;
-  /** Mode button under the composer. */
-  mode?: string;
-  onAdvisorScope?: (anchor: HTMLElement) => void;
-  onMode?: (anchor: HTMLElement) => void;
   width?: number | string;
 }
 
-/** Project/Advisor panel — 420px side panel: header, thread (or new conversation), composer, then scope and mode. */
-export function AdvisorPanel({ children, composer, advisorScope = 'General', mode = 'Standard', onAdvisorScope, onMode, width = 420, scope = 'project', ...header }: AdvisorPanelProps) {
+/** Project/Advisor panel (Figma 158:688) — 420px: header, thread or new conversation, composer group. */
+export function AdvisorPanel({ children, composer, width = 420, ...header }: AdvisorPanelProps) {
   return (
-    <aside aria-label="Advisor" style={{ width, flexShrink: 0, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, backgroundColor: c('bg/surface'), boxShadow: `inset 1px 0 0 ${c('line/default')}` }}>
-      <div style={{ paddingLeft: 1 }}>
-        <AdvisorPanelHeader scope={scope} {...header} />
-      </div>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, padding: '12px 16px 12px 17px' }}>{children}</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0 12px 10px 13px' }}>
-        {composer}
-        <div style={{ display: 'flex', alignItems: 'center', padding: '2px 4px 0' }}>
-          <Button variant="text" size="small" startIcon="public" endIcon="expand_more" onClick={(e) => onAdvisorScope?.(e.currentTarget)}>
-            {advisorScope}
-          </Button>
-          <span style={{ flex: 1 }} />
-          <Button variant="text" size="small" startIcon="sms" endIcon="expand_more" onClick={(e) => onMode?.(e.currentTarget)}>
-            {mode}
-          </Button>
-        </div>
-      </div>
+    <aside aria-label="Advisor" style={{ width, flexShrink: 0, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, backgroundColor: c('bg/surface'), borderRadius: r('lg'), overflow: 'hidden' }}>
+      <AdvisorPanelHeader {...header} />
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, padding: '12px 16px' }}>{children}</div>
+      {composer}
     </aside>
   );
 }
@@ -759,7 +745,7 @@ export function PaperPage({ title, subtitle, children, editable, bodyStyle, widt
     <article style={{ width, maxWidth: '100%', boxSizing: 'border-box', minHeight: 932, display: 'flex', flexDirection: 'column', gap: 14, padding: '72px 80px', backgroundColor: c('paper/bg'), boxShadow: border('paper/border'), color: c('paper/ink') }}>
       <h2 style={{ margin: 0, ...t('Title/Section'), color: c('paper/ink') }}>{title}</h2>
       {subtitle ? <p style={{ margin: 0, ...t('Small/Caption'), color: c('paper/ink'), opacity: 0.7 }}>{subtitle}</p> : null}
-      <div contentEditable={editable} suppressContentEditableWarning style={{ fontFamily: '"Roboto Variable", Roboto, sans-serif', fontSize: 14, lineHeight: '20px', fontWeight: 400, whiteSpace: 'pre-wrap', outline: 'none', ...bodyStyle }}>
+      <div contentEditable={editable} suppressContentEditableWarning style={{ fontSize: 14, lineHeight: '20px', fontWeight: 400, whiteSpace: 'pre-wrap', outline: 'none', ...bodyStyle, fontFamily: bodyStyle?.fontFamily ?? '"Roboto Variable", Roboto, sans-serif' }}>
         {children}
       </div>
     </article>
@@ -771,7 +757,7 @@ export function PaperPage({ title, subtitle, children, editable, bodyStyle, widt
 /** Reference chip — a page or section the card cites (p. 2, Schedule B). */
 export function ReferenceChip({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
   return (
-    <ButtonBase onClick={onClick} sx={{ height: 22, display: 'inline-flex', gap: '4px', px: '8px', borderRadius: r('sm'), backgroundColor: c('bg/surface'), boxShadow: border('line/default'), ...t('Small/Chip'), color: c('text/secondary'), whiteSpace: 'nowrap', '&:hover': { backgroundColor: c('bg/hover'), color: c('text/default') }, '&.Mui-focusVisible': focusRing }}>
+    <ButtonBase onClick={onClick} sx={{ height: 22, display: 'inline-flex', gap: '4px', px: '8px', borderRadius: r('sm'), backgroundColor: c('bg/surface'), boxShadow: border('line/default'), ...t('Small/Chip'), color: c('text/secondary'), whiteSpace: 'nowrap', '&:hover': { backgroundImage: stateLayer('hover'), color: c('text/default') }, '&.Mui-focusVisible': focusRing }}>
       {children}
     </ButtonBase>
   );
@@ -792,7 +778,7 @@ export function KeyTermCard({ name, categories = [], summary, references = [], o
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8, padding: '12px 14px', borderRadius: r('lg'), backgroundColor: c('bg/surface'), boxShadow: border('line/default') }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, alignSelf: 'stretch' }}>
         <h4 style={{ margin: 0, flex: 1, ...t('Title/Card'), color: c('text/default'), ...ellipsis }}>{name}</h4>
-        <ButtonBase aria-label={`More for ${name}`} onClick={(e) => onMore?.(e.currentTarget)} sx={{ width: 20, height: 20, borderRadius: r('xs'), color: c('text/secondary'), '&:hover': { backgroundColor: c('bg/hover') }, '&.Mui-focusVisible': focusRing }}>
+        <ButtonBase aria-label={`More for ${name}`} onClick={(e) => onMore?.(e.currentTarget)} sx={{ width: 20, height: 20, borderRadius: r('xs'), color: c('text/secondary'), '&:hover': { backgroundColor: state.hover }, '&.Mui-focusVisible': focusRing }}>
           <Icon name="more_vert" size={18} />
         </ButtonBase>
       </div>
@@ -877,7 +863,8 @@ export function GpsNode({ label, text, kind = 'question', state = 'default', onC
         p: '10px 12px',
         textAlign: 'left',
         borderRadius: r('md'),
-        backgroundColor: c(conclusion ? 'status/ok-bg' : current ? 'accent/subtle' : 'bg/surface'),
+        backgroundColor: c(conclusion ? 'status/ok-bg' : 'bg/surface'),
+        backgroundImage: current && !conclusion ? stateLayer('active') : undefined,
         boxShadow: border(line, current ? 2 : 1),
         '&:hover': conclusion || current ? {} : { boxShadow: border('line/strong') },
         '&.Mui-focusVisible': focusRing,
@@ -998,7 +985,7 @@ export function Spreadsheet({ rows, totalRows = [], columnWidths = [], sheets = 
 
 /* ───────────────────────── Research ───────────────────────── */
 
-/** Research/Guide chip — a guidance source in the search scope (balance glyph in source/auth). Selected: bg/selected + line/strong. */
+/** Research/Guide chip — a guidance source in the search scope (balance glyph in source/auth). Selected: state/active + line/strong. */
 export function GuideChip({ label, icon = 'balance', iconColor = 'source/auth', selected, onClick, onRemove }: { label: string; icon?: IconName; iconColor?: ColorToken; selected?: boolean; onClick?: () => void; onRemove?: () => void }) {
   return (
     <ButtonBase
@@ -1007,7 +994,7 @@ export function GuideChip({ label, icon = 'balance', iconColor = 'source/auth', 
       tabIndex={0}
       aria-pressed={!!selected}
       onClick={onClick}
-      sx={{ height: 28, display: 'inline-flex', gap: '6px', px: '8px', borderRadius: r('sm'), backgroundColor: c(selected ? 'bg/selected' : 'bg/surface'), boxShadow: border(selected ? 'line/strong' : 'line/default'), ...t(selected ? 'Small/Label strong' : 'Small/Label'), color: c('text/default'), whiteSpace: 'nowrap', cursor: 'pointer', '&:hover': { backgroundColor: c(selected ? 'bg/selected' : 'bg/hover') }, '&.Mui-focusVisible': focusRing }}
+      sx={{ height: 28, display: 'inline-flex', gap: '6px', px: '8px', borderRadius: r('sm'), backgroundColor: c('bg/surface'), backgroundImage: selected ? stateLayer('active') : undefined, boxShadow: border(selected ? 'line/strong' : 'line/default'), ...t(selected ? 'Small/Label strong' : 'Small/Label'), color: c('text/default'), whiteSpace: 'nowrap', cursor: 'pointer', '&:hover': { backgroundImage: stateLayer(selected ? 'active' : 'hover') }, '&.Mui-focusVisible': focusRing }}
     >
       <Icon name={icon} size={16} color={iconColor} />
       {label}
@@ -1027,13 +1014,13 @@ export function GuideChip({ label, icon = 'balance', iconColor = 'source/auth', 
   );
 }
 
-/** Research/Outline item — a heading in the research outline. Level 2 indents to 26px. Selected: bg/selected, strong. */
+/** Research/Outline item — a heading in the research outline. Level 2 indents to 26px. Selected: state/active, strong. */
 export function OutlineItem({ level = 1, selected, children, onClick }: { level?: 1 | 2; selected?: boolean; children: ReactNode; onClick?: () => void }) {
   return (
     <ButtonBase
       aria-current={selected ? 'location' : undefined}
       onClick={onClick}
-      sx={{ width: '100%', minHeight: 28, display: 'flex', justifyContent: 'flex-start', p: `5px 10px 5px ${level === 2 ? 26 : 12}px`, textAlign: 'left', borderRadius: r('sm'), backgroundColor: selected ? c('bg/selected') : 'transparent', ...t(selected ? 'Small/Label strong' : 'Small/Label'), color: c(selected ? 'text/default' : 'text/secondary'), '&:hover': { backgroundColor: c(selected ? 'bg/selected' : 'bg/hover'), color: c('text/default') }, '&.Mui-focusVisible': focusRing }}
+      sx={{ width: '100%', minHeight: 28, display: 'flex', justifyContent: 'flex-start', p: `5px 10px 5px ${level === 2 ? 26 : 12}px`, textAlign: 'left', borderRadius: r('sm'), backgroundColor: selected ? state.active : 'transparent', ...t(selected ? 'Small/Label strong' : 'Small/Label'), color: c(selected ? 'text/default' : 'text/secondary'), '&:hover': { backgroundColor: selected ? state.active : state.hover, color: c('text/default') }, '&.Mui-focusVisible': focusRing }}
     >
       <span style={ellipsis}>{children}</span>
     </ButtonBase>
@@ -1099,7 +1086,7 @@ export function WorkflowRunRow({ name, status, date, progress, steps, icon = 'ac
       </span>
       <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${name} progress`} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: c('bg/active'), overflow: 'hidden' }}>
-          <span style={{ display: 'block', width: `${pct}%`, height: '100%', borderRadius: 2, backgroundColor: c('accent/default'), transition: 'width 200ms' }} />
+          <span style={{ display: 'block', width: `${pct}%`, height: '100%', borderRadius: 2, backgroundColor: c('accent/default'), transition: `width ${duration.base}ms ${easeOut}` }} />
         </span>
         <span style={{ ...t('Small/Caption'), color: c('text/tertiary'), whiteSpace: 'nowrap' }}>{steps}</span>
       </span>

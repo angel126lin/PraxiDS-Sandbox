@@ -5,6 +5,7 @@ import {
   AdvisorMessage,
   AdvisorPanel,
   Composer,
+  ComposerGroup,
   CreateWorkpaperMenu,
   EditorToolbar,
   EntryDropdown,
@@ -104,6 +105,7 @@ export function WorkspaceGallery() {
   const [guide, setGuide] = useState('ASC 606-10-55');
   const [outline, setOutline] = useState(2);
   const [panelView, setPanelView] = useState<'thread' | 'new'>('thread');
+  const [panelProject, setPanelProject] = useState<string | undefined>();
   const [draft, setDraft] = useState('');
   const [auto, setAuto] = useState(false);
   const [effort, setEffort] = useState<Effort>('standard');
@@ -371,12 +373,12 @@ export function WorkspaceGallery() {
       <Spec name="Project/Advisor panel" description="Thread and New conversation. Switch view toggles between them." column>
         <div style={{ height: 816, display: 'flex', borderRadius: 8, overflow: 'hidden', boxShadow: `inset 0 0 0 1px ${c('line/default')}`, alignSelf: 'flex-start' }}>
           <AdvisorPanel
-            scopeLabel="Project: Brightline Retail MSA review"
-            scopeIcon="folder"
-            title={panelView === 'thread' ? 'Renewal option pricing' : 'New conversation'}
+            project={panelView === 'thread' ? 'Brightline Retail MSA review' : undefined}
+            title={panelView === 'thread' ? 'Renewal option pricing' : 'New Chat'}
             view="side"
             onSwitchView={() => setPanelView((v) => (v === 'thread' ? 'new' : 'thread'))}
             composer={
+              <ComposerGroup projects={[{ id: 'brightline', name: 'Brightline Retail MSA review' }, { id: 'argus', name: 'Project Argus' }]} projectId={panelProject} onProjectChange={panelView === 'new' ? setPanelProject : undefined}>
               <Composer
                 width="100%"
                 value={draft}
@@ -388,6 +390,7 @@ export function WorkspaceGallery() {
                 effort={effort}
                 onEffortChange={setEffort}
               />
+              </ComposerGroup>
             }
           >
             {panelView === 'thread' ? (

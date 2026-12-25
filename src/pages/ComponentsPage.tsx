@@ -38,7 +38,9 @@ import {
   Radio,
   Segmented,
   Select,
+  Sidebar,
   SidebarAccount,
+  SidebarCollapse,
   SidebarItem,
   SidebarSubItem,
   SourceCard,
@@ -61,14 +63,46 @@ import {
   type CountTone,
   type Effort,
   type LabelTone,
+  type SidebarDestination,
   type StatusTone,
   formatBytes,
 } from '../ds';
 import { Spec } from './Spec';
 import { WorkspaceGallery } from './WorkspaceGallery';
+import { ChatBarDemo, ChatHistorySample, ChatTabStates, ProjectTabStates } from './ChatBarDemo';
 
 const variants: ButtonVariant[] = ['primary', 'secondary', 'text', 'quiet', 'danger', 'success'];
 const sizes: ButtonSize[] = ['small', 'medium', 'large'];
+
+/** Sample data from the Figma Sidebar specimen. It belongs to this example, not to the component. */
+const specimenDestinations: SidebarDestination[] = [
+  { id: 'home', label: 'Home', icon: 'lucide/house', group: 'Your Projects' },
+  { id: 'library', label: 'Library', icon: 'lucide/book-open', group: 'Your Projects' },
+  { id: 'inbox', label: 'Inbox', icon: 'lucide/inbox', group: 'Your Projects' },
+  {
+    id: 'repository',
+    label: 'Repository',
+    icon: 'lucide/shield-check',
+    group: 'Your Projects',
+    children: [
+      { id: 'repository/overview', label: 'Overview' },
+      { id: 'repository/legal', label: 'Legal' },
+    ],
+  },
+  { id: 'reporting', label: 'Reporting', icon: 'lucide/chart-no-axes-column', group: 'Your Projects' },
+  { id: 'sandbox', label: 'Sandbox', icon: 'lucide/folder', group: 'Workspaces' },
+];
+const longDestinations: SidebarDestination[] = [
+  { id: 'home', label: 'Home', icon: 'lucide/house', group: 'Your Projects' },
+  {
+    id: 'repository',
+    label: 'Repository of executed agreements',
+    icon: 'lucide/shield-check',
+    group: 'Your Projects',
+    children: [{ id: 'repository/legal', label: 'Legal and regulatory correspondence' }],
+  },
+  { id: 'emea', label: 'EMEA Revenue Recognition Review 2026', icon: 'lucide/folder', group: 'Workspaces shared with your organization' },
+];
 
 export function ComponentsPage() {
   const [sw, setSw] = useState(true);
@@ -84,6 +118,9 @@ export function ComponentsPage() {
   const [auto, setAuto] = useState(false);
   const [effort, setEffort] = useState<Effort>('standard');
   const [step, setStep] = useState(0);
+  const [navCollapsed, setNavCollapsed] = useState(false);
+  const [navCurrent, setNavCurrent] = useState('');
+  const [longCurrent, setLongCurrent] = useState('repository/legal');
   const [openChat, setOpenChat] = useState<string | null>('3');
 
   return (
@@ -111,7 +148,7 @@ export function ComponentsPage() {
         <AdvisorButton />
         <AdvisorButton disabled />
       </Spec>
-      <Spec name="Icon button" description="Ghost for toolbars and rows; Outlined beside a field. 18px glyph in text-label.">
+      <Spec name="Icon button" description="Ghost for toolbars and rows; Outlined beside a field. 16px glyph in text-label.">
         <IconButton icon="more_vert" label="More" />
         <IconButton icon="more_vert" label="More" disabled />
         <IconButton icon="add" label="Add" variant="outlined" />
@@ -122,11 +159,26 @@ export function ComponentsPage() {
       </Spec>
 
       <h2 style={{ ...t('Title/Section'), color: c('text/default'), margin: '32px 0 0' }}>Navigation</h2>
+      <Spec name="Sidebar" description="210px, or 44px collapsed. Hover is live and keeps the 210px width. The first one toggles; the second stays collapsed; the third has long labels and an open sub-list. Height comes from the container.">
+        {[
+          { id: 'live', collapsed: navCollapsed, toggle: () => setNavCollapsed((v) => !v), destinations: specimenDestinations, current: navCurrent, go: setNavCurrent, account: { name: 'Karl', organization: 'smoke-tests' } },
+          { id: 'collapsed', collapsed: true, toggle: undefined, destinations: specimenDestinations, current: navCurrent, go: setNavCurrent, account: { name: 'Karl', organization: 'smoke-tests' } },
+          { id: 'long', collapsed: false, toggle: undefined, destinations: longDestinations, current: longCurrent, go: setLongCurrent, account: { name: 'Alexandria Montgomery-Featherstonehaugh', organization: 'Brightline Retail Holdings International' } },
+        ].map((s) => (
+          <div key={s.id} data-sidebar={s.id} style={{ height: 480, backgroundColor: c('bg/surface'), boxShadow: `0 0 0 1px ${c('line/default')}` }}>
+            <Sidebar current={s.current} onNavigate={s.go} destinations={s.destinations} account={s.account} collapsed={s.collapsed} onToggleCollapsed={s.toggle} />
+          </div>
+        ))}
+      </Spec>
+      <Spec name="SidebarCollapse" description="30px control with a 14px glyph. The Sidebar header uses its own 28px form with a 16px glyph.">
+        <SidebarCollapse />
+        <SidebarCollapse collapsed />
+      </Spec>
       <Spec name="Sidebar/Item & Sub item">
         <div style={{ width: 167, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <SidebarItem icon="menu_book" label="Library" />
-          <SidebarItem icon="menu_book" label="Library" selected />
-          <SidebarItem icon="gpp_good" label="Repository" expandable />
+          <SidebarItem icon="lucide/book-open" label="Library" />
+          <SidebarItem icon="lucide/book-open" label="Library" selected />
+          <SidebarItem icon="lucide/shield-check" label="Repository" expandable />
           <div style={{ paddingLeft: 25, display: 'flex', flexDirection: 'column' }}>
             <SidebarSubItem label="Overview" />
             <SidebarSubItem label="Overview" selected />
@@ -136,7 +188,7 @@ export function ComponentsPage() {
       <Spec name="Avatar & Sidebar/Account">
         <Avatar initials="K" />
         <Avatar initials="K" size={32} />
-        <div style={{ width: 167 }}>
+        <div style={{ width: 193 }}>
           <SidebarAccount name="Karl" organization="smoke-tests" />
         </div>
       </Spec>
@@ -314,6 +366,18 @@ export function ComponentsPage() {
           ))}
         </div>
       </Spec>
+      <Spec name="ChatTab" description="One chat on the chat bar. Hover for Hide. On Figma's Sandbox page, not on Components yet.">
+        <ChatTabStates />
+      </Spec>
+      <Spec name="ProjectTab" description="Groups a project's chats, even when there's only one. Hover a collapsed tab for its count.">
+        <ProjectTabStates />
+      </Spec>
+      <Spec name="Chat bar" column description="Live. Drag tabs to reorder; a project's chats stay inside it. At most 10 chats show; the last one is hidden and stays in Chat history.">
+        <ChatBarDemo />
+      </Spec>
+      <Spec name="Chat history">
+        <ChatHistorySample />
+      </Spec>
       <Spec name="Advisor bar" column>
         <AdvisorBar
           chats={[
@@ -327,7 +391,8 @@ export function ComponentsPage() {
       </Spec>
       <Spec name="Advisor panel/Header & messages" column>
         <div style={{ width: 400, display: 'flex', flexDirection: 'column', borderRadius: 8, overflow: 'hidden', boxShadow: `inset 0 0 0 1px ${c('line/default')}` }}>
-          <AdvisorPanelHeader scope="project" scopeLabel="Project: Lease review 2026" title="Lease modification under ASC 842" view="docked" />
+          <AdvisorPanelHeader project="Lease review 2026" title="Lease modification under ASC 842" view="docked" />
+          <AdvisorPanelHeader project="Lease review 2026" title="Lease modification under ASC 842" view="side" />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 10 }}>
             <UserMessage>What changes if the lease is modified to add a second floor?</UserMessage>
             <AdvisorMessage sources={[1, 2, 3]}>A modification that grants an additional right of use is a separate contract when the price increases by the standalone price. <Citation n={1} /></AdvisorMessage>

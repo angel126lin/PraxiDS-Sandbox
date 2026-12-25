@@ -1,7 +1,8 @@
 import ButtonBase, { type ButtonBaseProps } from '@mui/material/ButtonBase';
 import { styled } from '@mui/material/styles';
-import { forwardRef, type ReactNode } from 'react';
-import { c, focusRing, r, t } from '../foundations/css';
+import { forwardRef, type ReactElement, type ReactNode } from 'react';
+import { c, fadingLayer, focusRing, r, state, t } from '../foundations/css';
+import { duration, press, pressTransition } from '../foundations/motion';
 import { AdvisorIcon, Icon, type IconName } from '../icons/Icon';
 
 /* ───────────────────────── Button ───────────────────────── */
@@ -10,42 +11,46 @@ export type ButtonVariant = 'primary' | 'secondary' | 'text' | 'quiet' | 'danger
 export type ButtonSize = 'small' | 'medium' | 'large';
 
 const sizeSpec = {
-  small: { height: 28, px: 10, gap: 6 },
-  medium: { height: 32, px: 12, gap: 6 },
-  large: { height: 38, px: 18, gap: 8 },
+  small: { height: 28, px: 10, iconPx: 6, text: 'Small/Label strong' },
+  medium: { height: 32, px: 12, iconPx: 8, text: 'Body/Strong' },
+  large: { height: 38, px: 16, iconPx: 10, text: 'Body/Strong' },
 } as const;
 
 const variantSpec = {
   primary: { bg: c('accent/default'), fg: c('accent/on-accent'), border: undefined, hover: c('accent/hover') },
-  secondary: { bg: c('bg/surface'), fg: c('text/label'), border: c('line/input'), hover: c('bg/hover') },
-  text: { bg: 'transparent', fg: c('text/label'), border: undefined, hover: c('bg/hover') },
-  quiet: { bg: 'transparent', fg: c('text/secondary'), border: undefined, hover: c('bg/hover') },
+  secondary: { bg: c('bg/surface'), fg: c('text/label'), border: c('line/input'), hover: undefined },
+  text: { bg: 'transparent', fg: c('text/label'), border: undefined, hover: undefined },
+  quiet: { bg: 'transparent', fg: c('text/secondary'), border: undefined, hover: undefined },
   danger: { bg: c('status/danger-btn'), fg: c('media/on-media'), border: undefined, hover: undefined },
   success: { bg: c('status/ok-btn'), fg: c('media/on-media'), border: undefined, hover: undefined },
 } as const;
 
 const StyledButton = styled(ButtonBase, {
-  shouldForwardProp: (p) => p !== 'dsVariant' && p !== 'dsSize' && p !== 'fullWidth',
-})<{ dsVariant: ButtonVariant; dsSize: ButtonSize; fullWidth?: boolean }>(({ dsVariant, dsSize, fullWidth }) => {
+  shouldForwardProp: (p) => p !== 'dsVariant' && p !== 'dsSize' && p !== 'fullWidth' && p !== 'hasStartIcon',
+})<{ dsVariant: ButtonVariant; dsSize: ButtonSize; fullWidth?: boolean; hasStartIcon: boolean }>(({ dsVariant, dsSize, fullWidth, hasStartIcon }) => {
   const s = sizeSpec[dsSize];
   const v = variantSpec[dsVariant];
   const filled = dsVariant === 'primary' || dsVariant === 'danger' || dsVariant === 'success';
   return {
-    ...t('Body/Strong'),
+    ...t(s.text),
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: s.gap,
+    gap: 6,
     height: s.height,
-    padding: `0 ${s.px}px`,
+    // The start side is tighter when it holds an icon, to balance the glyph's own margin.
+    padding: `0 ${s.px}px 0 ${hasStartIcon ? s.iconPx : s.px}px`,
     borderRadius: r('sm'),
     backgroundColor: v.bg,
     color: v.fg,
     boxShadow: v.border ? `inset 0 0 0 1px ${v.border}` : undefined,
     whiteSpace: 'nowrap',
     width: fullWidth ? '100%' : undefined,
-    transition: 'background-color 120ms, filter 120ms',
-    '&:hover': v.hover ? { backgroundColor: v.hover } : { filter: 'brightness(0.92)' },
+    ...(filled ? {} : { backgroundImage: fadingLayer }),
+    ...press,
+    transition: `background-color ${duration.fast}ms, filter ${duration.fast}ms, --layer ${duration.fast}ms, ${pressTransition}`,
+    '&:hover': v.hover ? { backgroundColor: v.hover } : filled ? { filter: 'brightness(0.92)' } : { '--layer': state.hover },
+    '&:active': { ...press['&:active'], ...(filled ? {} : { '--layer': state.active }) },
     '&.Mui-focusVisible': focusRing,
     '&.Mui-disabled': {
       color: c('disabled/text'),
@@ -67,7 +72,7 @@ export interface ButtonProps extends Omit<ButtonBaseProps, 'children'> {
   children?: ReactNode;
 }
 
-const renderIcon = (icon: IconName | ReactNode) => (typeof icon === 'string' ? <Icon name={icon as IconName} size={18} /> : icon);
+const renderIcon = (icon: IconName | ReactNode, size: number) => (typeof icon === 'string' ? <Icon name={icon as IconName} size={size} /> : icon);
 
 /** Button — MUI ButtonBase themed to the Figma "Button" component set. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -75,10 +80,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   ref,
 ) {
   return (
-    <StyledButton ref={ref} dsVariant={variant} dsSize={size} {...rest}>
-      {startIcon ? renderIcon(startIcon) : null}
+    <StyledButton ref={ref} dsVariant={variant} dsSize={size} hasStartIcon={!!startIcon} {...rest}>
+      {startIcon ? renderIcon(startIcon, 16) : null}
       {children}
-      {endIcon ? renderIcon(endIcon) : null}
+      {endIcon ? renderIcon(endIcon, 18) : null}
     </StyledButton>
   );
 });
@@ -125,10 +130,14 @@ const StyledIconButton = styled(ButtonBase, {
   flexShrink: 0,
   borderRadius: r('md'),
   color: c('text/label'),
-  backgroundColor: active ? c('bg/active') : dsStyle === 'outlined' ? c('bg/surface') : 'transparent',
+  backgroundColor: dsStyle === 'outlined' ? c('bg/surface') : 'transparent',
+  backgroundImage: fadingLayer,
+  '--layer': active ? state.active : undefined,
   boxShadow: dsStyle === 'outlined' ? `inset 0 0 0 1px ${c('line/input')}` : undefined,
-  transition: 'background-color 120ms',
-  '&:hover': { backgroundColor: c('bg/hover') },
+  ...press,
+  transition: `--layer ${duration.fast}ms, ${pressTransition}`,
+  '&:hover': { '--layer': active ? state.active : state.hover },
+  '&:active': { ...press['&:active'], '--layer': state.active },
   '&.Mui-focusVisible': focusRing,
   '&.Mui-disabled': {
     color: c('disabled/text'),
@@ -137,7 +146,8 @@ const StyledIconButton = styled(ButtonBase, {
 }));
 
 export interface IconButtonProps extends Omit<ButtonBaseProps, 'children'> {
-  icon: IconName;
+  /** A Material Symbols name, or an element such as <LucideIcon name="bell" />. */
+  icon: IconName | ReactElement;
   /** Accessible name — required, there is no visible label. */
   label: string;
   /** Small 28 / Medium 32. */
@@ -149,14 +159,14 @@ export interface IconButtonProps extends Omit<ButtonBaseProps, 'children'> {
   iconSize?: number;
 }
 
-/** Icon button — square, icon-only. 18px glyph in text-label. */
+/** Icon button — square, icon-only. 16px glyph in text-label. */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, label, size = 'small', variant = 'ghost', active, iconSize = 18, ...rest },
+  { icon, label, size = 'small', variant = 'ghost', active, iconSize = 16, ...rest },
   ref,
 ) {
   return (
     <StyledIconButton ref={ref} aria-label={label} title={label} dsStyle={variant} dsSize={size} active={active} aria-pressed={active} {...rest}>
-      <Icon name={icon} size={iconSize} />
+      {typeof icon === 'string' ? <Icon name={icon} size={iconSize} /> : icon}
     </StyledIconButton>
   );
 });

@@ -1,19 +1,127 @@
 /**
  * Praxi DS tokens — a 1:1 copy of the Figma file "Praxi DS (Prod)":
- *   Variables  → Color (Light / Dark), Spacing, Radius, Size
+ *   Variables  → Color (Stone / Light / Dark), Spacing, Radius, Size, Stroke, Typography
  *   Text styles → typography
  *   Effect styles → elevation
  *
- * Every token becomes a CSS custom property (see cssVars.ts), named after the
+ * Every token becomes a CSS custom property (see css.ts), named after the
  * Figma variable with "/" → "-":  bg/surface → var(--bg-surface).
  * Change a value here and every component follows, exactly like the Figma file.
  */
 
-/* ───────────────────────── Color (Light / Dark) ───────────────────────── */
+/* ───────────────────────── Color (Stone / Light / Dark) ───────────────────────── */
 
 export type ColorToken = keyof typeof color.light;
 
 export const color = {
+  stone: {
+    'accent/default': '#1c1917',
+    'accent/hover': '#292524',
+    'accent/subtle': '#f5f5f4',
+    'accent/border': '#d6d3d1',
+    'accent/on-accent': '#ffffff',
+    'control/default': '#3650a0',
+    'focus/ring': '#5b80cf',
+    'ai/default': '#0056eb',
+    'ai/text': '#004ccf',
+    'ai/subtle': '#ebf1fd',
+    'ai/border': 'rgba(0, 86, 235, 0.45)',
+    'bg/app': '#f4f4f2',
+    'bg/surface': '#ffffff',
+    'bg/raised': '#ffffff',
+    'bg/sunken': '#fafaf9',
+    'bg/panel': '#f5f5f4',
+    'bg/hover': '#f5f5f4',
+    'bg/active': '#e7e5e4',
+    'bg/selected': '#f5f5f4',
+    'bg/subrow': '#fafaf9',
+    'bg/scrim': 'rgba(28, 25, 23, 0.32)',
+    'text/default': '#1c1917',
+    'text/secondary': '#57534e',
+    'text/tertiary': '#78716c',
+    'text/label': '#44403c',
+    'text/muted': '#78716c',
+    'text/faint': '#a8a29e',
+    'line/default': '#e7e5e4',
+    'line/strong': '#a8a29e',
+    'line/input': '#d6d3d1',
+    'line/soft': '#f5f5f4',
+    'line/row': '#f5f5f4',
+    'status/ok': '#2f7a4b',
+    'status/ok-bg': '#f5faf7',
+    'status/ok-line': '#cfe3d6',
+    'status/ok-btn': '#2f7a4b',
+    'status/warn': '#9a5b0b',
+    'status/warn-text': '#7a4a0b',
+    'status/warn-bg': '#fffaf2',
+    'status/warn-line': '#f1d9b5',
+    'status/danger': '#b42318',
+    'status/danger-bg': '#fef3f2',
+    'status/danger-line': '#f2c8c3',
+    'status/danger-btn': '#b42318',
+    'status/attention': '#93370d',
+    'status/attention-bg': '#fef0c7',
+    'risk/high': '#a8281e',
+    'risk/high-bg': '#fcefed',
+    'risk/high-line': '#f2c8c3',
+    'risk/medium': '#8f560a',
+    'risk/medium-bg': '#fcf3e2',
+    'risk/medium-line': '#f0d6a4',
+    'risk/low': '#1f6b45',
+    'risk/low-bg': '#eaf5ee',
+    'risk/low-line': '#bfdfcb',
+    'source/auth': '#35608f',
+    'source/auth-bg': '#eff2f6',
+    'source/auth-line': '#90a8c1',
+    'source/interp': '#5b4b87',
+    'source/interp-bg': '#f2f1f5',
+    'source/interp-line': '#a59cbd',
+    'source/sec': '#2f6a4c',
+    'source/sec-bg': '#eef3f1',
+    'source/sec-line': '#8dad9d',
+    'source/internal': '#8a4a12',
+    'source/internal-bg': '#f6f1ec',
+    'source/internal-line': '#bf9b7d',
+    'source/project': '#57534e',
+    'source/project-bg': '#f5f5f4',
+    'source/project-line': '#a8a29e',
+    'disabled/bg': '#e7e5e4',
+    'disabled/text': '#a8a29e',
+    'overlay/tooltip': 'rgba(87, 83, 78, 0.92)',
+    'overlay/on-tooltip': '#ffffff',
+    'overlay/toast': '#1c1917',
+    'overlay/on-toast': '#ffffff',
+    'paper/bg': '#ffffff',
+    'paper/ink': '#292524',
+    'paper/border': '#d6d3d1',
+    'media/on-media': '#ffffff',
+    'ref/1': '#1565c0',
+    'ref/2': '#2e7d32',
+    'ref/3': '#c62828',
+    'ref/4': '#6a1b9a',
+    'ref/5': '#ef6c00',
+    'ref/6': '#00838f',
+    'ref/7': '#ad1457',
+    'ref/8': '#4e342e',
+    'sticky/note': '#fde68a',
+    'sticky/fold': '#f5c542',
+    'sticky/ink': '#7a5200',
+    'workpaper/paper': '#ffffff',
+    'workpaper/paper-border': '#d6d3d1',
+    'workpaper/paper-rule': '#e7e5e4',
+    'workpaper/paper-mark': '#ffffff',
+    'workpaper/sheet-band': '#e3f1e8',
+    'workpaper/sheet-corner': '#107c41',
+    'workpaper/doc-band': '#d6d3d1',
+    'workpaper/doc-corner': '#185abd',
+    'workpaper/pdf-band': '#fbe4e2',
+    'workpaper/pdf-corner': '#d9261c',
+    'workpaper/data-band': '#dff0f1',
+    'workpaper/data-corner': '#0e7c86',
+    'workpaper/bench-band': '#eee5f8',
+    'workpaper/bench-bar': '#d6c3ee',
+    'workpaper/bench-corner': '#7e3ac1',
+  },
   light: {
     'accent/default': '#101828',
     'accent/hover': '#1d2939',
@@ -230,7 +338,13 @@ export const color = {
     'workpaper/bench-bar': 'rgba(126, 58, 193, 0.55)',
     'workpaper/bench-corner': '#7e3ac1',
   },
-} as const satisfies Record<'light' | 'dark', Record<string, string>>;
+} as const satisfies Record<'stone' | 'light' | 'dark', Record<string, string>>;
+
+/** Modes of the Figma Color collection, in Figma order. */
+export type ColorMode = keyof typeof color;
+export const colorModes = Object.keys(color) as ColorMode[];
+/** Figma's default mode, and the fallback when no theme has been chosen. */
+export const defaultColorMode: ColorMode = 'stone';
 
 /* ───────────────────────── Spacing / Radius / Size ───────────────────────── */
 
@@ -272,19 +386,35 @@ export const size = {
   appbar: 44,
   toolbar: 40,
   sidebar: 184,
-  'nav-item': 32,
+  'nav-item': 30,
   'icon/md': 18,
   'icon/row': 20,
   'icon/sm': 15,
   dialog: 440,
 } as const;
 
+/** Line weight of the Lucide (stroked) icons. The Material Symbols glyphs are filled and don't use it. */
+export const iconStroke = {
+  'icon-stroke/S': 1,
+  'icon-stroke/M': 1.25,
+  'icon-stroke/L': 1.5,
+} as const;
+
 /* ───────────────────────── Typography (Text styles) ───────────────────────── */
 
+/** global-font. Title, Body and Small alias it, so the proportional face changes in one place. */
+const globalFont = "'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif";
+
 export const fontFamily = {
-  sans: "'Roboto Variable', Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif",
+  sans: globalFont,
+  title: globalFont,
+  body: globalFont,
+  small: globalFont,
   mono: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
 };
+
+/** Default tracking per family. Styles with their own tracking override it below. */
+export const letterSpacing = { title: '0px', body: '0px', small: '0px', mono: '0px' };
 
 export interface TextStyle {
   fontFamily: string;
@@ -296,50 +426,57 @@ export interface TextStyle {
   fontStyle?: 'italic';
 }
 
-const sans = (fontWeight: number, fontSize: number, lineHeight: number, extra: Partial<TextStyle> = {}): TextStyle => ({
-  fontFamily: fontFamily.sans,
-  fontWeight,
-  fontSize,
-  lineHeight,
-  ...extra,
-});
+const style =
+  (family: keyof typeof letterSpacing) =>
+  (fontWeight: number, fontSize: number, lineHeight: number, extra: Partial<TextStyle> = {}): TextStyle => ({
+    fontFamily: fontFamily[family],
+    fontWeight,
+    fontSize,
+    lineHeight,
+    letterSpacing: letterSpacing[family],
+    ...extra,
+  });
+const title = style('title');
+const body = style('body');
+const small = style('small');
+const mono = style('mono');
 
 /** Keyed by the exact Figma text style name. */
 export const textStyles = {
-  'Title/Page': sans(500, 24, 32),
-  'Title/Section': sans(700, 19, 24),
-  'Title/Panel': sans(600, 17, 24),
-  'Title/Dialog': sans(600, 16, 22),
-  'Title/Subtitle': sans(500, 16, 22),
-  'Title/Card': sans(500, 14, 20),
-  'Title/Greeting': sans(400, 22, 28),
-  'Title/Display': sans(700, 24, 34),
-  'Title/Source card': sans(700, 17, 21),
-  'Title/App bar': sans(400, 19.6, 28),
-  'Title/Session': sans(400, 16, 23),
-  'Title/Project': sans(600, 15, 20),
-  'Title/Crumb': sans(400, 15, 20),
-  'Title/Workpaper card': sans(700, 16, 20, { letterSpacing: '-0.015em' }),
-  'Body/Reading': sans(400, 14, 20),
-  'Body/Default': sans(400, 13, 18),
-  'Body/Strong': sans(500, 13, 18),
-  'Body/Bold': sans(700, 13, 18),
-  'Body/Tab': sans(400, 13.5, 20),
-  'Body/Tab strong': sans(500, 13.5, 20),
-  'Body/Tab label': sans(500, 13, 18),
-  'Body/Tab label draft': sans(500, 13, 18, { fontStyle: 'italic' }),
-  'Small/Label': sans(400, 12.5, 16),
-  'Small/Label strong': sans(500, 12.5, 16),
-  'Small/Label bold': sans(700, 12.5, 16),
-  'Small/Caption': sans(400, 12, 16),
-  'Small/Tooltip': sans(400, 11, 14),
-  'Small/Overline': sans(600, 11, 16, { textTransform: 'uppercase' }),
-  'Small/Chip': sans(400, 11.5, 16),
-  'Small/Chip strong': sans(700, 11, 14),
-  'Small/Group label': sans(600, 11.5, 16),
-  'Small/Section label': sans(700, 12, 16, { letterSpacing: '0.08em', textTransform: 'uppercase' }),
-  'Small/Column label': sans(700, 11, 14, { letterSpacing: '0.08em', textTransform: 'uppercase' }),
-  'Mono/Default': { fontFamily: fontFamily.mono, fontWeight: 400, fontSize: 12, lineHeight: 16 },
+  'Title/Page': title(500, 24, 32),
+  'Title/Section': title(700, 19, 24),
+  'Title/Panel': title(600, 17, 24),
+  'Title/Dialog': title(600, 16, 22),
+  'Title/Subtitle': title(500, 16, 22),
+  'Title/Card': title(500, 14, 20),
+  'Title/Greeting': title(400, 22, 28),
+  'Title/Display': title(700, 24, 34),
+  'Title/Source card': title(700, 17, 21),
+  'Title/App bar': title(400, 19.6, 28),
+  'Title/Session': title(400, 16, 23),
+  'Title/Project': title(600, 15, 20),
+  'Title/Crumb': title(400, 15, 20),
+  'Title/Workpaper card': title(700, 16, 20, { letterSpacing: '-0.015em' }),
+  'Body/Reading': body(400, 14, 20),
+  'Body/Default': body(400, 13, 18),
+  'Body/Strong': body(500, 13, 18),
+  'Body/Bold': body(700, 13, 18),
+  'Body/Tab': body(400, 13.5, 20),
+  'Body/Tab strong': body(500, 13.5, 20),
+  'Body/Tab label': body(500, 13, 18),
+  'Body/Tab label draft': body(500, 13, 18, { fontStyle: 'italic' }),
+  'Small/Label': small(400, 12.5, 16),
+  'Small/Label strong': small(500, 12.5, 16),
+  'Small/Label bold': small(700, 12.5, 16),
+  'Small/Caption': small(400, 12, 16),
+  'Small/Tooltip': small(400, 11, 14),
+  'Small/Overline': small(600, 11, 16, { textTransform: 'uppercase' }),
+  'Small/Chip': small(500, 11.5, 16),
+  'Small/Chip strong': small(700, 11, 14),
+  'Small/Group label': small(600, 11.5, 16),
+  'Small/Section label': small(700, 12, 16, { letterSpacing: '0.08em', textTransform: 'uppercase' }),
+  'Small/Column label': small(700, 11, 14, { letterSpacing: '0.08em', textTransform: 'uppercase' }),
+  'Mono/Default': mono(400, 12, 16),
 } as const satisfies Record<string, TextStyle>;
 
 export type TextStyleName = keyof typeof textStyles;

@@ -1,8 +1,8 @@
 import ButtonBase, { type ButtonBaseProps } from '@mui/material/ButtonBase';
 import { keyframes, styled } from '@mui/material/styles';
 import type { ReactNode } from 'react';
-import { c, focusRing, r, t } from '../foundations/css';
-import { AdvisorIcon, BrandMark, Icon, type IconName } from '../icons/Icon';
+import { c, focusRing, r, state, stateLayer, t } from '../foundations/css';
+import { AdvisorIcon, BrandMark, Icon, LucideIcon, type IconName } from '../icons/Icon';
 import { Button, IconButton } from './Button';
 import { CountBadge, type CountTone } from './DataDisplay';
 
@@ -34,7 +34,7 @@ export function TriageStepTab({ icon, title, caption, count, tone = 'accent', se
         textAlign: 'left',
         backgroundColor: selected ? c('bg/surface') : 'transparent',
         boxShadow: selected ? `inset 0 -3px 0 ${c('accent/default')}` : undefined,
-        '&:hover': { backgroundColor: selected ? c('bg/surface') : c('bg/hover') },
+        '&:hover': { backgroundColor: selected ? c('bg/surface') : state.hover },
         '&.Mui-focusVisible': focusRing,
       }}
       {...rest}
@@ -67,9 +67,9 @@ const ChatTabRoot = styled('div', { shouldForwardProp: (p) => p !== 'pressed' })
   height: 24,
   padding: '0 4px 0 8px',
   borderRadius: r('sm'),
-  backgroundColor: pressed ? c('bg/selected') : 'transparent',
+  backgroundColor: pressed ? state.active : 'transparent',
   cursor: 'pointer',
-  '&:hover': { backgroundColor: c('bg/hover') },
+  '&:hover': { backgroundColor: pressed ? state.active : state.hover },
   '&:focus-visible': focusRing,
   '& .name': { ...t('Small/Label strong'), color: pressed ? c('text/default') : c('text/secondary'), maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
 }));
@@ -87,7 +87,7 @@ export function AdvisorChatTab({ chat, pressed, onClick, onClose }: { chat: Advi
           e.stopPropagation();
           onClose?.();
         }}
-        sx={{ width: 16, height: 16, borderRadius: r('xs'), color: c('text/tertiary'), '&:hover': { backgroundColor: c('bg/active') } }}
+        sx={{ width: 16, height: 16, borderRadius: r('xs'), color: c('text/tertiary'), '&:hover': { backgroundColor: state.active } }}
       >
         <Icon name="close" size={14} />
       </ButtonBase>
@@ -137,35 +137,45 @@ export function AdvisorBar({ chats, openChatId, onChatClick, onChatClose, launch
 /* ───────────────────────── Advisor panel/Header ───────────────────────── */
 
 export interface AdvisorPanelHeaderProps {
-  scope: 'project' | 'everything';
-  scopeLabel: string;
-  /** Overrides the scope glyph (lock / public), e.g. folder in a project panel. */
-  scopeIcon?: IconName;
   title: string;
-  view: 'docked' | 'side';
-  onMore?: () => void;
+  /** The project the chat belongs to. Without one, the chat's own title is the heading. */
+  project?: string;
+  /** Docked and Sidebar are drawn in Figma; full is this library's addition. */
+  view: 'docked' | 'side' | 'full';
+  onMore?: (anchor: HTMLElement) => void;
+  moreOpen?: boolean;
+  /** Docked: pin to the sidebar. Sidebar: open in the window. Full: leave full screen. */
   onSwitchView?: () => void;
-  onFullScreen?: () => void;
-  onMinimize?: () => void;
+  switchDisabled?: boolean;
+  /** Hides the chat from the bar. It isn't deleted. */
   onClose?: () => void;
 }
 
-/** Advisor panel/Header — scope, title, then More, docked/side switch, Full screen, Minimize, Close. */
-export function AdvisorPanelHeader({ scope, scopeLabel, scopeIcon, title, view, onMore, onSwitchView, onFullScreen, onMinimize, onClose }: AdvisorPanelHeaderProps) {
+const switchView = {
+  docked: { icon: <LucideIcon name="square-arrow-right-enter" />, label: 'Pin to sidebar' },
+  side: { icon: <LucideIcon name="picture-in-picture-2" />, label: 'Open in window' },
+  full: { icon: <Icon name="close_fullscreen" size={16} />, label: 'Exit full screen' },
+} as const;
+
+const oneLine = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 } as const;
+
+/** Advisor panel/Header (Figma 34:1361) — project and chat title, then More, the docked/sidebar switch, Close. */
+export function AdvisorPanelHeader({ title, project, view, onMore, moreOpen, onSwitchView, switchDisabled, onClose }: AdvisorPanelHeaderProps) {
+  const heading = project ? `Project: ${project}` : title;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', padding: '6px 6px 6px 12px', backgroundColor: c('bg/surface'), borderBottom: `1px solid ${c('line/soft')}` }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <Icon name={scopeIcon ?? (scope === 'project' ? 'lock' : 'public')} size={12} color="text/tertiary" />
-          <span style={{ ...t('Small/Label strong'), color: c('text/default'), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{scopeLabel}</span>
-        </span>
-        <span style={{ ...t('Small/Tooltip'), color: c('text/muted'), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+    <div style={{ display: 'flex', alignItems: 'center', minHeight: 51, padding: '6px 6px 6px 12px', backgroundColor: c('bg/surface'), borderBottom: `1px solid ${c('line/soft')}`, flexShrink: 0 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
+        <span title={heading} style={{ ...t('Title/Card'), color: c('text/default'), ...oneLine }}>{heading}</span>
+        {project ? (
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <LucideIcon name="folder-open" size={14} color="text/faint" />
+            <span title={title} style={{ ...t('Small/Caption'), color: c('text/faint'), ...oneLine }}>{title}</span>
+          </span>
+        ) : null}
       </div>
-      <IconButton icon="more_horiz" label="More" onClick={onMore} />
-      <IconButton icon={view === 'docked' ? 'view_sidebar' : 'picture_in_picture'} label={view === 'docked' ? 'Pin to side' : 'Dock'} onClick={onSwitchView} />
-      <IconButton icon="open_in_full" label="Full screen" onClick={onFullScreen} />
-      <IconButton icon="minimize" label="Minimize" onClick={onMinimize} />
-      <IconButton icon="close" label="Close chat" onClick={onClose} />
+      <IconButton icon={<LucideIcon name="ellipsis" />} label="More" aria-haspopup="menu" aria-expanded={!!moreOpen} active={moreOpen} onClick={(e) => onMore?.(e.currentTarget)} />
+      <IconButton icon={switchView[view].icon} label={switchView[view].label} disabled={switchDisabled} onClick={onSwitchView} />
+      <IconButton icon={<LucideIcon name="x" />} label="Hide chat" onClick={onClose} />
     </div>
   );
 }
@@ -300,7 +310,7 @@ export function InboxRow({ avatar, title, age, preview, unread, selected, onClic
     <ButtonBase
       onClick={onClick}
       aria-current={selected ? 'true' : undefined}
-      sx={{ display: 'flex', alignItems: 'flex-start', gap: '10px', p: '10px 12px', width: '100%', textAlign: 'left', backgroundColor: selected ? c('bg/selected') : c('bg/surface'), borderBottom: `1px solid ${c('line/soft')}`, '&:hover': { backgroundColor: c('bg/hover') }, '&.Mui-focusVisible': focusRing }}
+      sx={{ display: 'flex', alignItems: 'flex-start', gap: '10px', p: '10px 12px', width: '100%', textAlign: 'left', backgroundColor: c('bg/surface'), backgroundImage: selected ? stateLayer('active') : undefined, borderBottom: `1px solid ${c('line/soft')}`, '&:hover': { backgroundImage: stateLayer(selected ? 'active' : 'hover') }, '&.Mui-focusVisible': focusRing }}
     >
       <InboxAvatar {...avatar} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
