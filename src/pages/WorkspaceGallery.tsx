@@ -3,7 +3,7 @@ import {
   ActivityChip,
   AdvisorControl,
   AdvisorMessage,
-  AdvisorPanel,
+  ChatWindow,
   Composer,
   ComposerGroup,
   CreateWorkpaperMenu,
@@ -104,7 +104,7 @@ export function WorkspaceGallery() {
   const [guides, setGuides] = useState(['ASC 606-10-55', 'ASC 842-10-15']);
   const [guide, setGuide] = useState('ASC 606-10-55');
   const [outline, setOutline] = useState(2);
-  const [panelView, setPanelView] = useState<'thread' | 'new'>('thread');
+  const [panelView, setPanelView] = useState<'thread' | 'zero' | 'new'>('thread');
   const [panelProject, setPanelProject] = useState<string | undefined>();
   const [draft, setDraft] = useState('');
   const [auto, setAuto] = useState(false);
@@ -370,15 +370,15 @@ export function WorkspaceGallery() {
         </div>
       </Spec>
 
-      <Spec name="Project/Advisor panel" description="Thread and New conversation. Switch view toggles between them." column>
+      <Spec name="ChatWindow" description="Thread, Zero (every new chat) and New conversation. Open in window steps through them here." column>
         <div style={{ height: 816, display: 'flex', borderRadius: 8, overflow: 'hidden', boxShadow: `inset 0 0 0 1px ${c('line/default')}`, alignSelf: 'flex-start' }}>
-          <AdvisorPanel
+          <ChatWindow
             project={panelView === 'thread' ? 'Brightline Retail MSA review' : undefined}
             title={panelView === 'thread' ? 'Renewal option pricing' : 'New Chat'}
             view="side"
-            onSwitchView={() => setPanelView((v) => (v === 'thread' ? 'new' : 'thread'))}
+            onSwitchView={() => setPanelView((v) => (v === 'thread' ? 'zero' : v === 'zero' ? 'new' : 'thread'))}
             composer={
-              <ComposerGroup projects={[{ id: 'brightline', name: 'Brightline Retail MSA review' }, { id: 'argus', name: 'Project Argus' }]} projectId={panelProject} onProjectChange={panelView === 'new' ? setPanelProject : undefined}>
+              <ComposerGroup projects={[{ id: 'brightline', name: 'Brightline Retail MSA review' }, { id: 'argus', name: 'Project Argus' }]} projectId={panelProject} onProjectChange={panelView === 'thread' ? undefined : setPanelProject}>
               <Composer
                 width="100%"
                 value={draft}
@@ -403,10 +403,10 @@ export function WorkspaceGallery() {
                 <PermissionCard title="Edit Brightline Retail MSA memo" description="The Advisor wants to rewrite 1 section of this workpaper." />
                 <WorkingMessage label="Drafting the paragraph..." />
               </>
-            ) : (
+            ) : panelView === 'new' ? (
               <WorkflowsCard onRun={() => setPanelView('thread')} />
-            )}
-          </AdvisorPanel>
+            ) : null}
+          </ChatWindow>
         </div>
       </Spec>
     </>

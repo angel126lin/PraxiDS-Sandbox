@@ -69,6 +69,13 @@ export function addToProject(state: ChatBarState, id: string, projectId: string)
   return settle({ ...state, items, openProjectId: state.currentId === id ? projectId : state.openProjectId });
 }
 
+/**
+ * The project a new chat starts with, if any: the expanded one, or the open chat's (also when that chat is itself new and only has a project picked).
+ * It's only picked, so it can still be changed or cleared until the first message is sent.
+ */
+export const newChatProject = (state: ChatBarState, projectOf: (chatId: string) => string | undefined): string | undefined =>
+  state.openProjectId ?? (state.currentId ? projectOf(state.currentId) : undefined);
+
 /** Closes the chat window; the tab stays. */
 export const minimizeChat = (state: ChatBarState): ChatBarState => ({ ...state, currentId: null });
 

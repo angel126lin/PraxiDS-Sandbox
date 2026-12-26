@@ -21,6 +21,7 @@ import {
   fx,
   hideChat,
   minimizeChat,
+  newChatProject,
   openChat,
   r,
   reorderItems,
@@ -217,9 +218,11 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
     setChats((all) => all.map((x) => (x.id === id && x.unread ? { ...x, unread: false } : x)));
     focusChat();
   };
-  /** Opens where the user keeps their chats. In the sidebar it visibly slides over the chat that was there. */
+  /** Opens where the user keeps their chats. In the sidebar it visibly slides over the chat that was there. Started inside a project, it has that project picked. */
   const newChat = () => {
     const id = uid();
+    const projectId = newChatProject(bar, (x) => chats.find((y) => y.id === x)?.projectId ?? drafts[x]?.projectId);
+    if (projectId) setDrafts((all) => ({ ...all, [id]: { ...emptyDraft, projectId } }));
     setChats((all) => [{ id, title: 'New Chat', updatedAt: Date.now(), messages: [] }, ...all]);
     if (shownChat && panelView !== 'docked') {
       setLeavingIds((ids) => [...ids.filter((x) => x !== shownChat.id), shownChat.id]);

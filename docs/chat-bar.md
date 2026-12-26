@@ -75,12 +75,14 @@ Esc never hides a chat. An open menu or dialog takes Esc first, and Esc in a fie
 
 **Header**
 
-- Project chat: "Project: name", with an open folder and the chat title under it. General chat: the chat title only.
+- The chat title. In a project chat, "Project: name" with an open folder goes under it.
 - More: Rename Chat, Fullscreen View, Question Log, Export as PDF, Conversation Knowledge, Delete Chat (red, with a confirmation).
 - A chat takes its name from the first message, unless the user renamed it.
 
 **Project**
 
+- New Chat inside a project starts with that project picked. "Inside" means its ProjectTab is expanded, or the open chat is in it (a new chat with only a project picked counts). See `newChatProject` in `chatBarState.ts`. Anywhere else, New Chat starts with no project.
+- Every new chat opens empty, with only the composer (Figma: ChatWindow, Zero). A project just shows as already picked under the composer.
 - Add to Project shows under the composer only until the first message is sent.
 - Picking a project only marks the choice. It shows under the composer, where it can still be changed or cleared. The header keeps saying "New Chat" and the tab stays loose on the bar.
 - Sending the first message creates the chat in that project: the header shows the project, the tab moves into its ProjectTab, and only the composer is left at the bottom. So a ProjectTab never holds a "New Chat".
@@ -183,12 +185,13 @@ const [bar, setBar] = useState(emptyChatBar);
 - Only pass chats and projects the user is allowed to see. The bar does no permission checks.
 - Decide where to save `ChatBarState`. The sandbox resets on reload.
 - When the first message is sent with a project picked, save the project on the chat and call `addToProject(bar, id, projectId)`. Enforce the permanent project on the server too.
+- On a project's own page, start new chats with that project. The sandbox has no such page wired up, so it goes by the bar.
 - If a chat is deleted, call `hideChat` too. The bar skips ids it can't find, but they still count toward the 10.
 
 ## Not decided yet
 
+- **When the Workflows card shows.** Figma's New conversation state has it, but new chats open in Zero, so nothing in the sandbox leads to it.
 - **Question Log and Conversation Knowledge.** The content isn't designed. The sandbox lists the questions asked, and the chat's project and attached files.
 - **Header for a general chat.** Figma only shows project chats, so the sandbox shows just the title.
 - **Creating a project from Add to Project.** The menu only lists existing ones.
-- **Which project New Chat uses.** The button makes a general chat. Production needs a rule for starting one inside a project.
 - **Projects in Chat history.** Rows don't say which project a chat belongs to.

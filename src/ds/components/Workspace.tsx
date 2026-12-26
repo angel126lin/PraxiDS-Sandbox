@@ -615,16 +615,16 @@ export function WorkflowsCard({
   );
 }
 
-export interface AdvisorPanelProps extends AdvisorPanelHeaderProps {
-  /** Thread, or a Workflows card for a new conversation. */
-  children: ReactNode;
+export interface ChatWindowProps extends AdvisorPanelHeaderProps {
+  /** Thread: messages. Zero, for a new chat: nothing. New conversation: a WorkflowsCard. */
+  children?: ReactNode;
   /** A ComposerGroup. */
   composer: ReactNode;
   width?: number | string;
 }
 
-/** Project/Advisor panel (Figma 158:688) — 420px: header, thread or new conversation, composer group. */
-export function AdvisorPanel({ children, composer, width = 420, ...header }: AdvisorPanelProps) {
+/** ChatWindow (Figma 158:688) — 420px: header, then a thread, a new conversation or nothing (Zero), and the composer group. */
+export function ChatWindow({ children, composer, width = 420, ...header }: ChatWindowProps) {
   return (
     <aside aria-label="Advisor" style={{ width, flexShrink: 0, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, backgroundColor: c('bg/surface'), borderRadius: r('lg'), overflow: 'hidden' }}>
       <AdvisorPanelHeader {...header} />

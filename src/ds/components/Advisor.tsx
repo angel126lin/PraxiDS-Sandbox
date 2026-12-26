@@ -138,7 +138,7 @@ export function AdvisorBar({ chats, openChatId, onChatClick, onChatClose, launch
 
 export interface AdvisorPanelHeaderProps {
   title: string;
-  /** The project the chat belongs to. Without one, the chat's own title is the heading. */
+  /** The project the chat belongs to, shown under the title. Leave it out until the first message is sent. */
   project?: string;
   /** Docked and Sidebar are drawn in Figma; full is this library's addition. */
   view: 'docked' | 'side' | 'full';
@@ -159,17 +159,16 @@ const switchView = {
 
 const oneLine = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 } as const;
 
-/** Advisor panel/Header (Figma 34:1361) — project and chat title, then More, the docked/sidebar switch, Close. */
+/** Advisor panel/Header (Figma 34:1361) — chat title, its project below if it has one, then More, the docked/sidebar switch, Hide chat. */
 export function AdvisorPanelHeader({ title, project, view, onMore, moreOpen, onSwitchView, switchDisabled, onClose }: AdvisorPanelHeaderProps) {
-  const heading = project ? `Project: ${project}` : title;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', minHeight: 51, padding: '6px 6px 6px 12px', backgroundColor: c('bg/surface'), borderBottom: `1px solid ${c('line/soft')}`, flexShrink: 0 }}>
+    <div style={{ display: 'flex', alignItems: 'center', padding: '6px 6px 6px 12px', backgroundColor: c('bg/surface'), borderBottom: `1px solid ${c('line/soft')}`, flexShrink: 0 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
-        <span title={heading} style={{ ...t('Title/Card'), color: c('text/default'), ...oneLine }}>{heading}</span>
+        <span title={title} style={{ ...t('Title/Card'), color: c('text/default'), ...oneLine }}>{title}</span>
         {project ? (
           <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <LucideIcon name="folder-open" size={14} color="text/faint" />
-            <span title={title} style={{ ...t('Small/Caption'), color: c('text/faint'), ...oneLine }}>{title}</span>
+            <span title={project} style={{ ...t('Small/Caption'), color: c('text/faint'), ...oneLine }}>Project: {project}</span>
           </span>
         ) : null}
       </div>

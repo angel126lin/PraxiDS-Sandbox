@@ -1,8 +1,8 @@
 import { keyframes, styled } from '@mui/material/styles';
 import { useLayoutEffect, useRef } from 'react';
-import { animate, duration, easeOut, reducedMotion, AdvisorMessage, AdvisorPanelHeader, Composer, ComposerGroup, UserMessage, WorkflowsCard, WorkingMessage, c, r, type Effort } from '../ds';
+import { animate, duration, easeOut, reducedMotion, AdvisorMessage, AdvisorPanelHeader, Composer, ComposerGroup, UserMessage, WorkingMessage, c, r, type Effort } from '../ds';
 
-/** Chat window (Figma: Project/Advisor panel, 158:688). The screen places it; this is what's inside. */
+/** Chat window (Figma: ChatWindow, 158:688). The screen places it; this is what's inside. */
 
 /** docked = window over the page, above its tab; side = pinned beside the page; full = in place of the page. */
 export type ChatPanelView = 'docked' | 'side' | 'full';
@@ -104,7 +104,7 @@ export function ChatPanel({ title, messages, busy, draft, onDraftChange, onSend,
 
       <div ref={thread} style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', padding: '12px 16px' }}>
         <div style={{ ...column, marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {messages.length ? null : <WorkflowsCard onRun={() => onSend('Run workflow')} />}
+          {/* A new chat is Figma's Zero state: empty, with or without a project picked in the composer. */}
           {messages.map((m) => (m.role === 'user' ? <UserMessage key={m.id}>{m.text}</UserMessage> : <AdvisorMessage key={m.id} onCopy={() => navigator.clipboard?.writeText(m.text)}>{m.text}</AdvisorMessage>))}
           {busy ? <WorkingMessage /> : null}
         </div>
