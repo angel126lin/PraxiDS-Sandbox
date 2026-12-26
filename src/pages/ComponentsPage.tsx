@@ -370,7 +370,7 @@ export function ComponentsPage() {
       <Spec name="ProjectTab" description="Groups a project's chats, even when there's only one. Hover a collapsed tab for its count.">
         <ProjectTabStates />
       </Spec>
-      <Spec name="Chat bar" column description="Live. Drag tabs to reorder; a project's chats stay inside it. At most 10 chats show; the last one is hidden and stays in Chat history.">
+      <Spec name="Chat bar" column description="Live. Drag tabs to reorder; a project's chats stay inside it. At most 10 chats show; the first one is hidden and stays in Chat history.">
         <ChatBarDemo />
       </Spec>
       <Spec name="Chat history">

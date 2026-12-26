@@ -31,8 +31,8 @@ The 40px strip under the page. It holds the chats a user has open, a New Chat bu
 
 **Projects**
 
-1. One ProjectTab is expanded at a time. Expanding one collapses the other.
-2. Clicking an expanded ProjectTab collapses it.
+1. One ProjectTab is expanded at a time. Expanding one collapses the other, unless the other holds the open chat.
+2. Clicking an expanded ProjectTab collapses it, but not while one of its chats is open. Minimize or hide that chat first. Until then the ProjectTab is `aria-disabled`; it can still be focused and moved.
 3. Opening a project's chat expands its ProjectTab.
 4. Opening any chat outside the expanded project collapses it, chats opened from history included. New Chat leaves it as it is until the message is sent.
 
@@ -94,7 +94,7 @@ New Chat works like opening a prompt. Nothing is created until the first message
 
 **Project**
 
-- New Chat inside a project starts with that project picked. "Inside" means its ProjectTab is expanded, or the open chat is in it. See `newChatProject` in `chatBarState.ts`. Anywhere else, New Chat starts with no project.
+- New Chat inside a project starts with that project picked. "Inside" means the open chat is in it, or its ProjectTab is expanded. The open chat's project wins. See `newChatProject` in `chatBarState.ts`. Anywhere else, New Chat starts with no project.
 - Add to Project shows under the composer only until the first message is sent.
 - Picking a project only marks the choice. It shows under the composer, where it can still be changed or cleared. The header keeps saying "New Chat".
 - Sending the first message creates the chat in that project: the header shows the project, its tab appears in the ProjectTab, and only the composer is left at the bottom. So a ProjectTab never holds a "New Chat".
@@ -163,7 +163,7 @@ Durations and the shared ease-out curve are in `src/ds/foundations/motion.ts`. U
 | Key | On | Does |
 | --- | --- | --- |
 | Tab | Bar | Moves through tabs, their X, New Chat and history |
-| Enter or Space | ChatTab / ProjectTab | Opens the chat / expands or collapses |
+| Enter or Space | ChatTab / ProjectTab | Opens the chat / expands or collapses (not while one of its chats is open) |
 | Delete or Backspace | ChatTab | Hides the chat. Focus moves to the next tab, or to New Chat |
 | Alt + Left / Right | Any tab | Moves the tab. The new position is announced |
 | Up / Down, Enter, Esc | Chat history | Moves the highlight, opens, closes. The cursor stays in the search field. Esc returns focus to the button |

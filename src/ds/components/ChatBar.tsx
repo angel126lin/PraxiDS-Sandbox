@@ -8,7 +8,7 @@ import { c, focusRing, fx, r, state, t } from '../foundations/css';
 import { duration, easeInOut, easeOut, reducedMotion } from '../foundations/motion';
 import { LucideIcon } from '../icons/Icon';
 import { Button, IconButton } from './Button';
-import { barChatIds, formatAge, historyGroup, itemKey, searchChats, type ChatBarItem } from './chatBarState';
+import { barChatIds, expandedProjects, formatAge, historyGroup, itemKey, searchChats, type ChatBarItem } from './chatBarState';
 import { useReorder } from './useReorder';
 
 /**
@@ -163,6 +163,8 @@ export interface ChatBarProjectTabProps extends Omit<HTMLAttributes<HTMLDivEleme
   /** Chats of this project that are on the bar. Shown on hover while collapsed. */
   count: number;
   expanded?: boolean;
+  /** One of its chats is open, so it can't be collapsed. */
+  locked?: boolean;
   /** A chat inside has a new reply. Replaces the folder icon while collapsed; expanded, the ChatTab shows it. */
   unread?: boolean;
   onToggle?: () => void;
@@ -201,7 +203,7 @@ function useExpandMotion(expanded: boolean) {
 }
 
 /** ProjectTab (ChatBarProjectTab here: the workspace already has a ProjectTab) — groups the chats that belong to a project, even when there's only one. Collapsed 28px, expanded 34px around its ChatTabs. */
-export const ChatBarProjectTab = forwardRef<HTMLDivElement, ChatBarProjectTabProps>(function ChatBarProjectTab({ name, count, expanded, unread, onToggle, onMove, children, chatsRef, ...rest }, ref) {
+export const ChatBarProjectTab = forwardRef<HTMLDivElement, ChatBarProjectTabProps>(function ChatBarProjectTab({ name, count, expanded, locked, unread, onToggle, onMove, children, chatsRef, ...rest }, ref) {
   const chats = `${count} ${count === 1 ? 'chat' : 'chats'}`;
   const showDot = unread && !expanded;
   const rootRef = useForkRef(ref, useExpandMotion(!!expanded));
@@ -211,12 +213,13 @@ export const ChatBarProjectTab = forwardRef<HTMLDivElement, ChatBarProjectTabPro
       <ButtonBase
         data-chat-bar-stop
         aria-expanded={!!expanded}
+        aria-disabled={locked || undefined}
         aria-label={`Project ${name}, ${chats}${showDot ? ', new reply' : ''}`}
         aria-keyshortcuts={onMove ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
         title={name}
-        onClick={onToggle}
+        onClick={locked ? undefined : onToggle}
         onKeyDown={(e) => tabKeys(e, onMove)}
-        sx={{ height: expanded ? 28 : '100%', minWidth: expanded ? 28 : 0, justifyContent: 'flex-start', borderRadius: '3px', '&.Mui-focusVisible': focusRing, ...(expanded ? { gap: '12px', flexShrink: 1 } : { gap: '6px', width: '100%', padding: '0 12px 0 10px' }) }}
+        sx={{ height: expanded ? 28 : '100%', minWidth: expanded ? 28 : 0, justifyContent: 'flex-start', borderRadius: '3px', '&.Mui-focusVisible': focusRing, ...(locked ? { cursor: 'default' } : null), ...(expanded ? { gap: '12px', flexShrink: 1 } : { gap: '6px', width: '100%', padding: '0 12px 0 10px' }) }}
       >
         {showDot ? <Indicator /> : <LucideIcon name={expanded ? 'folder-open' : 'folder'} size={16} color="text/label" />}
         <span className="label" style={{ ...labelStyle, minWidth: 0, maxWidth: expanded ? 80 : showDot ? 112 : 104 }}>
@@ -366,17 +369,19 @@ export interface ChatBarProps {
 }
 
 /** A tab added to the bar grows into place, so the ones before it move over instead of jumping. */
-function useTabArrival(bar: RefObject<HTMLElement>, items: ChatBarItem[], openProjectId?: string | null) {
-  const inside = items.flatMap((x) => (x.type === 'project' && x.id === openProjectId ? x.chatIds : []));
-  const last = useRef({ keys: items.map(itemKey), inside, openProjectId });
+function useTabArrival(bar: RefObject<HTMLElement>, items: ChatBarItem[], expanded: string[]) {
+  const inside = items.flatMap((x) => (x.type === 'project' && expanded.includes(x.id) ? x.chatIds.map((id) => ({ id, project: x.id })) : []));
+  const last = useRef({ keys: items.map(itemKey), inside, expanded });
   useLayoutEffect(() => {
     const before = last.current;
     const keys = items.map(itemKey);
-    last.current = { keys, inside, openProjectId };
+    last.current = { keys, inside, expanded };
     if (reducedMotion()) return;
     const added = keys.filter((x) => !before.keys.includes(x));
     // A ProjectTab that has just expanded already animates, with its chats.
-    if (before.openProjectId === openProjectId && !added.includes(`project:${openProjectId}`)) added.push(...inside.filter((x) => !before.inside.includes(x)));
+    for (const { id, project } of inside) {
+      if (before.expanded.includes(project) && !added.includes(`project:${project}`) && !before.inside.some((x) => x.id === id)) added.push(id);
+    }
     for (const key of added) {
       const el = bar.current?.querySelector<HTMLElement>(`[data-reorder-key="${CSS.escape(key)}"]`);
       if (!el) continue;
@@ -400,7 +405,8 @@ export function ChatBar({ items, chats, projects = [], currentId, openProjectId,
   const [announcement, setAnnouncement] = useState('');
   const { rowRef, itemProps, moveBy } = useReorder(items.map(itemKey), onReorder);
   const chatById = (id: string) => chats.find((x) => x.id === id);
-  useTabArrival(barRef, items, openProjectId);
+  const expanded = expandedProjects({ items, currentId: currentId ?? null, openProjectId: openProjectId ?? null });
+  useTabArrival(barRef, items, expanded);
 
   /** Hiding a tab removes the focused element, so focus moves to its neighbour, or to New Chat. */
   const dismiss = (id: string) => {
@@ -451,7 +457,7 @@ export function ChatBar({ items, chats, projects = [], currentId, openProjectId,
               {...itemProps(key)}
               name={project.name}
               chats={item.chatIds.flatMap((id) => chatById(id) ?? [])}
-              expanded={project.id === openProjectId}
+              expanded={expanded.includes(project.id)}
               currentId={currentId}
               onToggle={() => onToggleProject?.(project.id)}
               onMove={onReorder ? (step) => moved(project.name, moveBy(key, step), items.length) : undefined}
@@ -521,7 +527,7 @@ interface ProjectGroupProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onSele
 function ProjectGroup({ name, chats, expanded, currentId, onToggle, onMove, onSelect, onDismiss, onReorder, onMoved, ...rest }: ProjectGroupProps) {
   const { rowRef, itemProps, moveBy } = useReorder(chats.map((x) => x.id), onReorder);
   return (
-    <ChatBarProjectTab {...rest} chatsRef={rowRef} name={name} count={chats.length} expanded={expanded} unread={chats.some((x) => x.unread)} onToggle={onToggle} onMove={onMove}>
+    <ChatBarProjectTab {...rest} locked={chats.some((x) => x.id === currentId)} chatsRef={rowRef} name={name} count={chats.length} expanded={expanded} unread={chats.some((x) => x.unread)} onToggle={onToggle} onMove={onMove}>
       {chats.map((chat) => (
         <ChatTab
           key={chat.id}

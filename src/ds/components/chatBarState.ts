@@ -13,7 +13,7 @@ export interface ChatBarState {
   items: ChatBarItem[];
   /** The chat whose window is open, if any. */
   currentId: string | null;
-  /** The one expanded ProjectTab, if any. */
+  /** The ProjectTab the user expanded, if any. The open chat's project is expanded too: see expandedProjects. */
   openProjectId: string | null;
 }
 
@@ -24,6 +24,12 @@ export const itemKey = (item: ChatBarItem) => `${item.type}:${item.id}`;
 
 /** Every chat on the bar, left to right. */
 export const barChatIds = (items: ChatBarItem[]) => items.flatMap((x) => (x.type === 'chat' ? [x.id] : x.chatIds));
+
+/** The project of the open chat, if it has one. */
+const currentProject = ({ items, currentId }: Pick<ChatBarState, 'items' | 'currentId'>) => items.find((x) => x.type === 'project' && !!currentId && x.chatIds.includes(currentId))?.id ?? null;
+
+/** The expanded ProjectTabs: the open chat's project, which can't be collapsed while that chat is open, and the one the user expanded. */
+export const expandedProjects = (state: ChatBarState): string[] => [...new Set([currentProject(state), state.openProjectId])].filter((x): x is string => !!x);
 
 /** Takes a chat off the bar, and its ProjectTab with it when it was the last one there. */
 function without(items: ChatBarItem[], id: string): ChatBarItem[] {
@@ -67,17 +73,18 @@ export const showChatTab = (state: ChatBarState, chat: { id: string; projectId?:
 export const hideChat = (state: ChatBarState, id: string): ChatBarState => settle({ ...state, items: without(state.items, id) });
 
 /**
- * The project a new chat starts with, if any: the expanded one, or the open chat's.
+ * The project a new chat starts with, if any: the open chat's, or the expanded one.
  * It's only picked, so it can still be changed or cleared until the first message is sent.
  */
 export const newChatProject = (state: ChatBarState, projectOf: (chatId: string) => string | undefined): string | undefined =>
-  state.openProjectId ?? (state.currentId ? projectOf(state.currentId) : undefined);
+  (state.currentId ? projectOf(state.currentId) : undefined) ?? state.openProjectId ?? undefined;
 
-/** Closes the chat window; the tab stays. */
-export const minimizeChat = (state: ChatBarState): ChatBarState => ({ ...state, currentId: null });
+/** Closes the chat window; the tab stays, and so does its expanded project. */
+export const minimizeChat = (state: ChatBarState): ChatBarState => ({ ...state, currentId: null, openProjectId: currentProject(state) ?? state.openProjectId });
 
-/** Expands a ProjectTab, collapsing any other; or collapses it if it was the open one. */
-export const toggleProject = (state: ChatBarState, id: string): ChatBarState => ({ ...state, openProjectId: state.openProjectId === id ? null : id });
+/** Expands a ProjectTab, collapsing the other one the user expanded; or collapses it. The open chat's project doesn't collapse. */
+export const toggleProject = (state: ChatBarState, id: string): ChatBarState =>
+  id === currentProject(state) ? state : ({ ...state, openProjectId: state.openProjectId === id ? null : id });
 
 /** New left-to-right order for the bar's own items, given as itemKey values. */
 export const reorderItems = (state: ChatBarState, keys: string[]): ChatBarState => ({
