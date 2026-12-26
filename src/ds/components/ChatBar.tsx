@@ -3,9 +3,9 @@ import InputBase from '@mui/material/InputBase';
 import Popover, { type PopoverActions } from '@mui/material/Popover';
 import { styled } from '@mui/material/styles';
 import useForkRef from '@mui/material/utils/useForkRef';
-import { Fragment, forwardRef, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { Fragment, forwardRef, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { c, focusRing, fx, r, state, t } from '../foundations/css';
-import { duration, easeOut, reducedMotion } from '../foundations/motion';
+import { duration, easeInOut, easeOut, reducedMotion } from '../foundations/motion';
 import { LucideIcon } from '../icons/Icon';
 import { Button, IconButton } from './Button';
 import { barChatIds, formatAge, historyGroup, itemKey, searchChats, type ChatBarItem } from './chatBarState';
@@ -26,6 +26,26 @@ const labelStyle = { ...t('Small/Label strong'), color: c('text/label'), display
 /** 8px dot: the chat finished a turn while the user was elsewhere. */
 const Indicator = () => <span className="indicator" aria-hidden style={{ display: 'block', width: 8, height: 8, borderRadius: r('round'), backgroundColor: c('ai/default'), flexShrink: 0 }} />;
 
+const pulsing = new Set<Animation>();
+let pulseStart: CSSNumberish | null = null;
+
+/** Softly pulses the tab's fill until the chat is opened. Tabs pulsing at the same time stay in step. Hovering shows the hover fill instead. Reduced motion: only the dot. */
+function Pulse() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!ref.current || reducedMotion()) return;
+    const motion = ref.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration.pulse / 2, direction: 'alternate', iterations: Infinity, easing: easeInOut });
+    if (!pulsing.size) pulseStart = document.timeline.currentTime;
+    motion.startTime = pulseStart;
+    pulsing.add(motion);
+    return () => {
+      motion.cancel();
+      pulsing.delete(motion);
+    };
+  }, []);
+  return <span ref={ref} className="pulse" aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', backgroundColor: state.active, opacity: 0, pointerEvents: 'none' }} />;
+}
+
 // Tabs share the row equally once it's full (flex 1 1 0) but never grow past their content (max-content),
 // and content is capped by each label's maxWidth. So: hug when there's room, fill and truncate when there isn't.
 const fillUpToContent = { minWidth: 40, maxWidth: 'max-content' } as const;
@@ -34,6 +54,7 @@ const draggable = {
   position: 'relative',
   userSelect: 'none',
   touchAction: 'pan-y',
+  '&:hover .pulse': { visibility: 'hidden' },
   '&[data-dragging]': { zIndex: 1, cursor: 'grabbing', '& *': { cursor: 'grabbing' } },
 } as const;
 
@@ -73,6 +94,7 @@ export interface ChatTabProps extends Omit<HTMLAttributes<HTMLDivElement>, 'titl
 export const ChatTab = forwardRef<HTMLDivElement, ChatTabProps>(function ChatTab({ title, active, unread, onSelect, onDismiss, onMove, ...rest }, ref) {
   return (
     <ChatTabRoot ref={ref} active={active} {...rest}>
+      {unread && !active ? <Pulse /> : null}
       <ButtonBase
         data-chat-bar-stop
         aria-pressed={!!active}
@@ -185,6 +207,7 @@ export const ChatBarProjectTab = forwardRef<HTMLDivElement, ChatBarProjectTabPro
   const rootRef = useForkRef(ref, useExpandMotion(!!expanded));
   return (
     <ProjectTabRoot ref={rootRef} expanded={expanded} weight={expanded ? count + 1 : 1} {...rest}>
+      {showDot ? <Pulse /> : null}
       <ButtonBase
         data-chat-bar-stop
         aria-expanded={!!expanded}
@@ -331,7 +354,10 @@ export interface ChatBarProps {
   /** A tab was pressed. Pressing the open chat's tab is up to you; the home screen minimizes it. */
   onSelect: (id: string) => void;
   onDismiss: (id: string) => void;
+  /** Opens an unsent chat. Add it to `chats` and `items` only when its first message is sent. */
   onNewChat: () => void;
+  /** The unsent chat is open: New Chat shows as active, since the chat has no tab yet. */
+  newChatOpen?: boolean;
   onHistorySelect: (id: string) => void;
   onToggleProject?: (id: string) => void;
   /** New order as itemKey values. */
@@ -339,14 +365,42 @@ export interface ChatBarProps {
   onReorderProject?: (projectId: string, chatIds: string[]) => void;
 }
 
+/** A tab added to the bar grows into place, so the ones before it move over instead of jumping. */
+function useTabArrival(bar: RefObject<HTMLElement>, items: ChatBarItem[], openProjectId?: string | null) {
+  const inside = items.flatMap((x) => (x.type === 'project' && x.id === openProjectId ? x.chatIds : []));
+  const last = useRef({ keys: items.map(itemKey), inside, openProjectId });
+  useLayoutEffect(() => {
+    const before = last.current;
+    const keys = items.map(itemKey);
+    last.current = { keys, inside, openProjectId };
+    if (reducedMotion()) return;
+    const added = keys.filter((x) => !before.keys.includes(x));
+    // A ProjectTab that has just expanded already animates, with its chats.
+    if (before.openProjectId === openProjectId && !added.includes(`project:${openProjectId}`)) added.push(...inside.filter((x) => !before.inside.includes(x)));
+    for (const key of added) {
+      const el = bar.current?.querySelector<HTMLElement>(`[data-reorder-key="${CSS.escape(key)}"]`);
+      if (!el) continue;
+      const width = `${el.offsetWidth}px`;
+      el.animate(
+        [
+          { minWidth: 0, maxWidth: 0, marginLeft: '-6px', opacity: 0, overflow: 'clip' },
+          { minWidth: width, maxWidth: width, marginLeft: 0, opacity: 1, overflow: 'clip' },
+        ],
+        { duration: duration.move, easing: easeOut },
+      );
+    }
+  });
+}
+
 /** ChatBar — the 40px strip under the page: ProjectTabs and ChatTabs, New Chat, Chat history. */
-export function ChatBar({ items, chats, projects = [], currentId, openProjectId, onSelect, onDismiss, onNewChat, onHistorySelect, onToggleProject, onReorder, onReorderProject }: ChatBarProps) {
+export function ChatBar({ items, chats, projects = [], currentId, openProjectId, onSelect, onDismiss, onNewChat, newChatOpen = false, onHistorySelect, onToggleProject, onReorder, onReorderProject }: ChatBarProps) {
   const barRef = useRef<HTMLDivElement>(null);
   const [historyAnchor, setHistoryAnchor] = useState<HTMLElement | null>(null);
   const popover = useRef<PopoverActions>(null);
   const [announcement, setAnnouncement] = useState('');
   const { rowRef, itemProps, moveBy } = useReorder(items.map(itemKey), onReorder);
   const chatById = (id: string) => chats.find((x) => x.id === id);
+  useTabArrival(barRef, items, openProjectId);
 
   /** Hiding a tab removes the focused element, so focus moves to its neighbour, or to New Chat. */
   const dismiss = (id: string) => {
@@ -409,7 +463,7 @@ export function ChatBar({ items, chats, projects = [], currentId, openProjectId,
           );
         })}
       </div>
-      <Button data-new-chat variant="text" size="small" startIcon={<LucideIcon name="message-square-plus" />} onClick={onNewChat} sx={{ flexShrink: 0 }}>
+      <Button data-new-chat variant="text" size="small" startIcon={<LucideIcon name="message-square-plus" />} active={newChatOpen} onClick={onNewChat} sx={{ flexShrink: 0 }}>
         New Chat
       </Button>
       <IconButton

@@ -20,19 +20,21 @@ The 40px strip under the page. It holds the chats a user has open, a New Chat bu
 **What shows**
 
 1. A chat with no project is a loose ChatTab. A chat owned by a project always sits in that project's ProjectTab, even if it is the only one.
-2. New chats go on the left. A new project chat goes first inside its ProjectTab; if the project isn't on the bar, its ProjectTab is added on the left.
-3. At most 10 chats are on the bar (`CHAT_BAR_LIMIT`). Chats inside ProjectTabs count, open or collapsed.
-4. Adding an 11th hides the last chat (far right). The chat just opened is never the one hidden.
-5. Hiding never deletes. Dismiss (X on the tab), X on the chat window and the 10-chat limit all do the same thing: the chat leaves the bar and stays in Chat history.
-6. A ProjectTab disappears when its last chat is hidden.
-7. Opening a chat from history puts it back on the left. If it is already on the bar, it opens where it is.
+2. A new chat gets its tab when its first message is sent. Until then only New Chat shows it, in its active state (see New Chat below).
+3. New tabs go on the right, next to New Chat. A new project chat goes last inside its ProjectTab; if the project isn't on the bar, its ProjectTab is added on the right.
+4. At most 10 chats are on the bar (`CHAT_BAR_LIMIT`). Chats inside ProjectTabs count, open or collapsed.
+5. Adding an 11th hides the first chat (far left). The chat just opened is never the one hidden.
+6. Hiding never deletes. The X on the tab and the 10-chat limit do the same thing: the chat leaves the bar and stays in Chat history.
+7. A ProjectTab disappears when its last chat is hidden.
+8. When a hidden chat finishes a turn, its tab comes back on the right with the indicator. It doesn't open, and the open chat's window doesn't move. The open chat is never the one hidden to make room.
+9. Opening a chat from history puts it back on the right. If it is already on the bar, it opens where it is.
 
 **Projects**
 
 1. One ProjectTab is expanded at a time. Expanding one collapses the other.
 2. Clicking an expanded ProjectTab collapses it.
 3. Opening a project's chat expands its ProjectTab.
-4. Opening any chat outside the expanded project collapses it. That includes New Chat and chats opened from history.
+4. Opening any chat outside the expanded project collapses it, chats opened from history included. New Chat leaves it as it is until the message is sent.
 
 **Width**
 
@@ -54,10 +56,10 @@ The 40px strip under the page. It holds the chats a user has open, a New Chat bu
 
 **Position**
 
-1. A chat opens in a window by default: 400px wide, above its tab, right edges aligned, kept inside the page.
+1. Chats open docked by default, in a window 400px wide, above its tab, right edges aligned, kept inside the page.
 2. The window can't be dragged. Dragging its tab moves both.
 3. "Pin to sidebar" puts the chat on the right of the page, 420px wide. "Open in window" puts it back.
-4. The last choice is remembered on this device (`localStorage`, `praxi.chatPosition`). Every chat opens there, new ones included.
+4. The sidebar is opt-in. After the user pins a chat, the last choice is remembered on this device (`localStorage`, `praxi.chatPosition`) and every chat opens there, new ones included.
 5. Pinning needs 340px left for the page. When there isn't room, the button is disabled and chats open in the window. The saved choice doesn't change.
 6. Fullscreen is temporary. It isn't remembered.
 
@@ -66,26 +68,36 @@ The 40px strip under the page. It holds the chats a user has open, a New Chat bu
 | Action | Result |
 | --- | --- |
 | Esc in the window or sidebar | Minimizes. The tab stays |
+| X in the header, in any position | Minimizes. The tab stays |
 | Clicking the open chat's tab | Minimizes. The tab stays |
 | Esc in full screen | Leaves full screen. The chat stays open |
-| X in the header, or X on the tab | Hides the chat from the bar. It stays in Chat history |
+| X on the tab | Hides the chat from the bar. It stays in Chat history |
 | Delete Chat | Asks first, then removes it everywhere |
 
-Esc never hides a chat. An open menu or dialog takes Esc first, and Esc in a field elsewhere on the page doesn't touch the chat.
+Nothing in the open chat hides it; only the X on its tab does. Esc never hides a chat. An open menu or dialog takes Esc first, and Esc in a field elsewhere on the page doesn't touch the chat.
 
 **Header**
 
 - The chat title. In a project chat, "Project: name" with an open folder goes under it.
 - More: Rename Chat, Fullscreen View, Question Log, Export as PDF, Conversation Knowledge, Delete Chat (red, with a confirmation).
-- A chat takes its name from the first message, unless the user renamed it.
+- A chat takes its name from the first message. It can be renamed after that.
+
+**New Chat**
+
+New Chat works like opening a prompt. Nothing is created until the first message is sent.
+
+- It opens an empty chat (Figma: ChatWindow, Zero) and New Chat stays in its active state, `state/active`. In the window position, the chat sits above the button.
+- It has no tab, isn't in Chat history and doesn't count toward the 10.
+- Pressing New Chat again, Esc or X closes it. What was typed, attached and picked is kept, and comes back with the next New Chat. An empty one starts over.
+- In More, only Fullscreen View is available.
+- Sending creates the chat: it gets its name, its tab and its place in Chat history, and New Chat goes back to normal. The window stays where it is, so nothing shifts under the user. It lines up with its tab when that tab is dragged, or the next time the chat opens.
 
 **Project**
 
-- New Chat inside a project starts with that project picked. "Inside" means its ProjectTab is expanded, or the open chat is in it (a new chat with only a project picked counts). See `newChatProject` in `chatBarState.ts`. Anywhere else, New Chat starts with no project.
-- Every new chat opens empty, with only the composer (Figma: ChatWindow, Zero). A project just shows as already picked under the composer.
+- New Chat inside a project starts with that project picked. "Inside" means its ProjectTab is expanded, or the open chat is in it. See `newChatProject` in `chatBarState.ts`. Anywhere else, New Chat starts with no project.
 - Add to Project shows under the composer only until the first message is sent.
-- Picking a project only marks the choice. It shows under the composer, where it can still be changed or cleared. The header keeps saying "New Chat" and the tab stays loose on the bar.
-- Sending the first message creates the chat in that project: the header shows the project, the tab moves into its ProjectTab, and only the composer is left at the bottom. So a ProjectTab never holds a "New Chat".
+- Picking a project only marks the choice. It shows under the composer, where it can still be changed or cleared. The header keeps saying "New Chat".
+- Sending the first message creates the chat in that project: the header shows the project, its tab appears in the ProjectTab, and only the composer is left at the bottom. So a ProjectTab never holds a "New Chat".
 - From then on the project is permanent. A chat can't be removed from it or moved to another one.
 - A chat whose first message was sent without a project stays a general chat.
 
@@ -101,9 +113,11 @@ Quick, Standard and Detailed, each with a description. The menu opens above the 
 | Switching to an existing chat there | 120ms fade |
 | Dragging a tab | Its neighbors slide aside in 150ms, and it slides into place when dropped. Alt + arrow moves are instant |
 | A ProjectTab expands or collapses | 150ms ease-out. The tabs next to it, and the open chat's window, move along |
+| A tab is added | It grows into place on the right in 150ms, and the others move over |
+| A background chat finishes a turn | Its tab gets the indicator and softly pulses up to `state/active` (10%) until the chat is opened: 1.2s in and out, ease-in-out. In a collapsed ProjectTab, the ProjectTab pulses. Hovering shows the normal hover fill. Tabs pulsing together stay in step |
 | A chat opens in the window | Rises 12px above its tab, 160ms |
 
-The slide is only for new chats, so it always means "this one is new". Pressing New Chat again mid-slide carries on from where the chat is on screen. With reduced motion on, the chats and menus only fade, and a ProjectTab changes size at once.
+The slide is only for new chats, so it always means "this one is new". With reduced motion on, the chats and menus only fade, a ProjectTab changes size at once, and finished tabs show the indicator without pulsing.
 
 Menus and Chat history open in 160ms and close in 120ms, growing from 97% at their button. They let clicks through as soon as they start closing.
 
@@ -153,9 +167,9 @@ Durations and the shared ease-out curve are in `src/ds/foundations/motion.ts`. U
 | Delete or Backspace | ChatTab | Hides the chat. Focus moves to the next tab, or to New Chat |
 | Alt + Left / Right | Any tab | Moves the tab. The new position is announced |
 | Up / Down, Enter, Esc | Chat history | Moves the highlight, opens, closes. The cursor stays in the search field. Esc returns focus to the button |
-| Esc | Chat window or sidebar | Minimizes the chat. Focus moves to its tab |
+| Esc | Chat window or sidebar | Minimizes the chat. Focus moves to its tab, or to New Chat if it hasn't been sent |
 
-ChatTabs use `aria-pressed`, ProjectTabs use `aria-expanded`. The indicator is read as "new reply" and the count as "3 chats". On touch there is no hover, so the open chat always shows its X.
+ChatTabs and New Chat use `aria-pressed`, ProjectTabs use `aria-expanded`. The indicator is read as "new reply" and the count as "3 chats". On touch there is no hover, so the open chat always shows its X.
 
 ## Using it in production
 
@@ -172,7 +186,8 @@ const [bar, setBar] = useState(emptyChatBar);
   projects={projects}    // { id, name }
   onSelect={(id) => open(id)}
   onHistorySelect={(id) => open(id)}
-  onNewChat={createChat}
+  onNewChat={openUnsentChat}
+  newChatOpen={unsentChatIsOpen}
   onDismiss={(id) => setBar((b) => hideChat(b, id))}
   onToggleProject={(id) => setBar((b) => toggleProject(b, id))}
   onReorder={(keys) => setBar((b) => reorderItems(b, keys))}
@@ -181,10 +196,10 @@ const [bar, setBar] = useState(emptyChatBar);
 ```
 
 - `open(id)` calls `openChat(bar, { id, projectId })` and clears that chat's `unread`. Passing `projectId` is all it takes to land in a ProjectTab.
-- Set `unread` when a turn finishes and `bar.currentId` is a different chat, or none.
+- Set `unread` when a turn finishes and `bar.currentId` is a different chat, or none. If that chat is off the bar, also call `showChatTab(bar, { id, projectId })`.
 - Only pass chats and projects the user is allowed to see. The bar does no permission checks.
 - Decide where to save `ChatBarState`. The sandbox resets on reload.
-- When the first message is sent with a project picked, save the project on the chat and call `addToProject(bar, id, projectId)`. Enforce the permanent project on the server too.
+- Keep the unsent chat outside `chats` and `ChatBarState`. When its first message is sent, create the chat with its project, then call `openChat(bar, { id, projectId })`. Enforce the permanent project on the server too.
 - On a project's own page, start new chats with that project. The sandbox has no such page wired up, so it goes by the bar.
 - If a chat is deleted, call `hideChat` too. The bar skips ids it can't find, but they still count toward the 10.
 

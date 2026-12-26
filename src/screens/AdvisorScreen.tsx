@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  addToProject,
   AdvisorIcon,
   AdvisorMessage,
   Button,
@@ -22,7 +21,9 @@ import {
   hideChat,
   minimizeChat,
   newChatProject,
+  barChatIds,
   openChat,
+  showChatTab,
   r,
   reorderItems,
   reorderProjectChats,
@@ -38,7 +39,7 @@ import { printChat, useAboveTab, useChatPosition } from './chatWindow';
 /**
  * Home (Figma: Sandbox → Build Pages → Index, 2071:30248), built from Praxi DS components.
  * The inset panel and the chat panel are this screen's own: they aren't on Figma's Components page yet.
- * One sample project shows how project chats sit on the chat bar. New Chat always makes a general chat.
+ * One sample project shows how project chats sit on the chat bar. A new chat only exists once its first message is sent.
  * Behaviour is local sandbox state: no Advisor backend is connected.
  */
 
@@ -59,8 +60,6 @@ interface Chat {
   title: string;
   updatedAt: number;
   unread?: boolean;
-  /** Named by the user, so the first message doesn't rename it. */
-  renamed?: boolean;
   /** Set when the chat is owned by a project; without it, it's a general chat. */
   projectId?: string;
   messages: Message[];
@@ -79,22 +78,21 @@ const REPLY_MS = 1200;
 const uid = () => Math.random().toString(36).slice(2, 9);
 /** Labels follow the Home design; ids are the app's existing destinations. "Sandbox" is sample workspace data. */
 const destinations: SidebarDestination[] = [
-  { id: 'advisor', label: 'Home', icon: 'lucide/house', group: 'Your Projects' },
-  { id: 'library', label: 'Library', icon: 'lucide/book-open', group: 'Your Projects' },
-  { id: 'triage', label: 'Inbox', icon: 'lucide/inbox', group: 'Your Projects' },
+  { id: 'advisor', label: 'Home', icon: 'lucide/house' },
+  { id: 'library', label: 'Library', icon: 'lucide/book-open' },
+  { id: 'triage', label: 'Inbox', icon: 'lucide/inbox' },
   {
     id: 'repository',
     label: 'Repository',
     icon: 'lucide/shield-check',
-    group: 'Your Projects',
     children: [
       { id: 'repository/overview', label: 'Overview' },
       { id: 'repository/legal', label: 'Legal' },
       { id: 'repository/finance', label: 'Finance' },
     ],
   },
-  { id: 'reporting', label: 'Reporting', icon: 'lucide/chart-no-axes-column', group: 'Your Projects' },
-  { id: 'workspaces/sandbox', label: 'Sandbox', icon: 'lucide/folder', group: 'Workspaces' },
+  { id: 'reporting', label: 'Reporting', icon: 'lucide/chart-no-axes-column' },
+  { id: 'workspaces/sandbox', label: 'Sandbox', icon: 'lucide/folder', group: 'Your Work' },
 ];
 const SANDBOX_REPLY = 'This is the DS sandbox, so no Advisor is connected. Your message and the composer state (Auto, effort, attachments) are kept locally to test the components.';
 
@@ -132,7 +130,7 @@ function sampleChats(): Chat[] {
   ];
 }
 const initialBar: ChatBarState = {
-  items: [{ type: 'project', id: 'lease', chatIds: ['p1', 'p2'] }, ...['s1', 's2', 's3'].map((id) => ({ type: 'chat' as const, id }))],
+  items: [{ type: 'project', id: 'lease', chatIds: ['p2', 'p1'] }, ...['s3', 's2', 's1'].map((id) => ({ type: 'chat' as const, id }))],
   currentId: null,
   openProjectId: 'lease',
 };
@@ -157,6 +155,8 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
   const [chats, setChats] = useState(sampleChats);
   const [bar, setBar] = useState(initialBar);
   const barState = useRef(bar);
+  const chatsState = useRef(chats);
+  chatsState.current = chats;
   barState.current = bar;
   const [position, setPosition] = useChatPosition();
   const [fullScreen, setFullScreen] = useState(false);
@@ -167,6 +167,8 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
   const [chatDialog, setChatDialog] = useState<{ kind: 'rename' | 'delete' | 'questions' | 'knowledge'; id: string } | null>(null);
   const [chatName, setChatName] = useState('');
   const [drafts, setDrafts] = useState<Record<string, ChatDraft>>({});
+  /** The chat New Chat is preparing. It isn't in `chats` or on the bar until it's sent; closed, it keeps what was typed. */
+  const [unsent, setUnsent] = useState<{ id: string; open: boolean } | null>(null);
   const [rowWidth, setRowWidth] = useState(0);
   const [rowMenu, setRowMenu] = useState<{ anchor: HTMLElement; id: string } | null>(null);
   const [moreMenu, setMoreMenu] = useState<HTMLElement | null>(null);
@@ -188,7 +190,8 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
 
   useEffect(() => { threadEnd.current?.scrollIntoView({ block: 'end' }); }, [current?.messages.length, busy]);
 
-  const shownChat = chats.find((x) => x.id === bar.currentId);
+  const composing = !!unsent?.open;
+  const shownChat: Chat | undefined = unsent?.open ? { id: unsent.id, title: 'New Chat', updatedAt: 0, messages: [] } : chats.find((x) => x.id === bar.currentId);
   const pageWidth = rowWidth - (listHidden ? 0 : LIST_WIDTH);
   const canPin = pageWidth - PANEL_GAP - SIDEBAR_WIDTH >= MAIN_MIN;
   const panelView = fullScreen ? 'full' : position === 'side' && canPin ? 'side' : 'docked';
@@ -204,8 +207,8 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
     return () => observer.disconnect();
   }, []);
 
-  const windowRef = useAboveTab(shownChat && panelView === 'docked' ? shownChat.id : null, rowRef, barRef);
-  const leavingChats = leavingIds.flatMap((id) => chats.find((x) => x.id === id && id !== bar.currentId) ?? []);
+  const { windowRef, hold: holdWindow } = useAboveTab(shownChat && panelView === 'docked' ? shownChat.id : null, composing, rowRef, barRef);
+  const leavingChats = leavingIds.flatMap((id) => chats.find((x) => x.id === id && id !== shownChat?.id) ?? []);
   const dialogChat = chats.find((x) => x.id === chatDialog?.id);
 
   // preventScroll: the chat may still be sliding in from below.
@@ -214,26 +217,37 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
 
   const showChat = (id: string, motion: ChatPanelMotion = panelView === 'docked' ? 'rise' : 'fade') => {
     if (id !== bar.currentId) setArrival({ id, motion });
+    setUnsent((x) => x && { ...x, open: false });
     setBar((b) => openChat(b, { id, projectId: chats.find((x) => x.id === id)?.projectId }));
     setChats((all) => all.map((x) => (x.id === id && x.unread ? { ...x, unread: false } : x)));
     focusChat();
   };
-  /** Opens where the user keeps their chats. In the sidebar it visibly slides over the chat that was there. Started inside a project, it has that project picked. */
+  /**
+   * Opens an unsent chat where the user keeps their chats; in the sidebar it visibly slides over the chat that was there. Pressed again, it closes.
+   * Started inside a project, it has that project picked. If there's one with something in it already, that one comes back.
+   */
   const newChat = () => {
-    const id = uid();
-    const projectId = newChatProject(bar, (x) => chats.find((y) => y.id === x)?.projectId ?? drafts[x]?.projectId);
-    if (projectId) setDrafts((all) => ({ ...all, [id]: { ...emptyDraft, projectId } }));
-    setChats((all) => [{ id, title: 'New Chat', updatedAt: Date.now(), messages: [] }, ...all]);
-    if (shownChat && panelView !== 'docked') {
+    if (composing) return minimize();
+    const kept = unsent && drafts[unsent.id];
+    const id = kept && (kept.text.trim() || kept.attachments.length) ? unsent.id : uid();
+    if (id !== unsent?.id) {
+      const projectId = newChatProject(bar, (x) => chats.find((y) => y.id === x)?.projectId);
+      setDrafts((all) => ({ ...all, [id]: { ...emptyDraft, projectId } }));
+    }
+    const slides = !!shownChat && panelView !== 'docked';
+    if (slides) {
       setLeavingIds((ids) => [...ids.filter((x) => x !== shownChat.id), shownChat.id]);
       window.setTimeout(() => setLeavingIds((ids) => ids.filter((x) => x !== shownChat.id)), TAKEOVER_MS);
-      showChat(id, 'takeover');
-    } else {
-      showChat(id);
     }
+    setArrival({ id, motion: slides ? 'takeover' : panelView === 'docked' ? 'rise' : 'fade' });
+    setUnsent({ id, open: true });
+    setBar(minimizeChat);
+    focusChat();
   };
+  /** Puts the open chat away. Focus goes to its tab, or to New Chat for one that hasn't been sent. */
   const minimize = () => {
-    if (bar.currentId) focusTab(bar.currentId);
+    if (shownChat) focusTab(shownChat.id);
+    setUnsent((x) => x && { ...x, open: false });
     setBar(minimizeChat);
     setFullScreen(false);
   };
@@ -244,7 +258,7 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
     focusTab(id);
   };
   const renameChat = () => {
-    setChats((all) => all.map((x) => (x.id === chatDialog?.id ? { ...x, title: chatName.trim(), renamed: true } : x)));
+    setChats((all) => all.map((x) => (x.id === chatDialog?.id ? { ...x, title: chatName.trim() } : x)));
     setChatDialog(null);
   };
   const openChatDialog = (kind: NonNullable<typeof chatDialog>['kind']) => {
@@ -277,17 +291,28 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
     setBar((b) => hideChat(b, id));
   };
   const sendChat = (id: string, text: string) => {
-    // The first message is what puts the chat in the project picked for it: header and tab change together.
-    const picked = drafts[id]?.projectId;
-    if (picked) setBar((b) => addToProject(b, id, picked));
-    const add = (message: Message, change: (x: Chat) => Partial<Chat>) =>
-      setChats((all) => all.map((x) => (x.id === id ? { ...x, ...change(x), updatedAt: Date.now(), messages: [...x.messages, message] } : x)));
-    add({ id: uid(), role: 'user', text }, (x) => (x.messages.length ? {} : { projectId: x.projectId ?? picked, ...(x.renamed ? {} : { title: text.slice(0, 80) }) }));
+    const add = (message: Message, change?: Partial<Chat>) =>
+      setChats((all) => all.map((x) => (x.id === id ? { ...x, ...change, updatedAt: Date.now(), messages: [...x.messages, message] } : x)));
+    const message: Message = { id: uid(), role: 'user', text };
+    if (unsent?.id === id) {
+      // The first message creates the chat: only now does it get a name, a tab, a place in Chat history and, for good, its project.
+      const projectId = drafts[id]?.projectId;
+      setChats((all) => [{ id, title: text.slice(0, 80), updatedAt: Date.now(), projectId, messages: [message] }, ...all]);
+      setBar((b) => openChat(b, { id, projectId }));
+      setUnsent(null);
+    } else {
+      add(message);
+    }
     setBusyIds((ids) => [...ids, id]);
     window.setTimeout(() => {
-      // The turn is done. Flag it if the user has gone elsewhere.
+      // The turn is done. If the user has gone elsewhere, flag it, and bring its tab back if it was hidden.
       const away = barState.current.currentId !== id;
-      add({ id: uid(), role: 'advisor', text: SANDBOX_REPLY }, () => ({ unread: away }));
+      add({ id: uid(), role: 'advisor', text: SANDBOX_REPLY }, { unread: away });
+      const chat = chatsState.current.find((x) => x.id === id);
+      if (chat && !barChatIds(barState.current.items).includes(id)) {
+        holdWindow();
+        setBar((b) => showChatTab(b, chat));
+      }
       setBusyIds((ids) => ids.filter((x) => x !== id));
     }, REPLY_MS);
   };
@@ -483,10 +508,7 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
                   }}
                   onMore={setChatMenu}
                   moreOpen={!!chatMenu}
-                  onClose={() => {
-                    dismissChat(chat.id);
-                    focusTab(chat.id);
-                  }}
+                  onClose={minimize}
                 />
               ))}
             </div>
@@ -503,6 +525,7 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
             onSelect={(id) => (id === bar.currentId ? minimize() : showChat(id))}
             onDismiss={dismissChat}
             onNewChat={newChat}
+            newChatOpen={composing}
             onHistorySelect={(id) => showChat(id)}
             onToggleProject={(id) => setBar((b) => toggleProject(b, id))}
             onReorder={(keys) => setBar((b) => reorderItems(b, keys))}
@@ -513,7 +536,8 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
 
       {/* Chat menu & dialogs */}
       <Menu anchorEl={chatMenu} open={!!chatMenu && !!shownChat} onClose={() => setChatMenu(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-        <MenuItem icon="edit" onClick={() => openChatDialog('rename')}>Rename Chat</MenuItem>
+        {/* An unsent chat has nothing to rename, log, export or delete yet. */}
+        <MenuItem icon="edit" disabled={composing} onClick={() => openChatDialog('rename')}>Rename Chat</MenuItem>
         <MenuItem
           icon={fullScreen ? 'close_fullscreen' : 'open_in_full'}
           onClick={() => {
@@ -523,7 +547,7 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
         >
           {fullScreen ? 'Exit Fullscreen' : 'Fullscreen View'}
         </MenuItem>
-        <MenuItem icon="fact_check" onClick={() => openChatDialog('questions')}>Question Log</MenuItem>
+        <MenuItem icon="fact_check" disabled={composing} onClick={() => openChatDialog('questions')}>Question Log</MenuItem>
         <MenuItem
           icon="picture_as_pdf"
           disabled={!shownChat?.messages.length}
@@ -534,8 +558,8 @@ export function AdvisorScreen({ onNavigate }: { onNavigate?: (id: string) => voi
         >
           Export as PDF
         </MenuItem>
-        <MenuItem icon="menu_book" onClick={() => openChatDialog('knowledge')}>Conversation Knowledge</MenuItem>
-        <MenuItem icon="delete" danger onClick={() => openChatDialog('delete')}>Delete Chat</MenuItem>
+        <MenuItem icon="menu_book" disabled={composing} onClick={() => openChatDialog('knowledge')}>Conversation Knowledge</MenuItem>
+        <MenuItem icon="delete" danger disabled={composing} onClick={() => openChatDialog('delete')}>Delete Chat</MenuItem>
       </Menu>
 
       <Dialog

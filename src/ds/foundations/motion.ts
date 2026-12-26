@@ -3,11 +3,13 @@ import { cloneElement, forwardRef, useLayoutEffect, useRef, type ReactElement, t
 import useForkRef from '@mui/material/utils/useForkRef';
 
 /**
- * Motion tokens. Durations in ms. Not in Figma's variables yet.
- * fast: hover, small controls, anything closing. move: tabs changing place or size. base: menus opening, press. panel: a chat taking over.
+ * Motion tokens. Durations in ms, matching Figma's Motion variables.
+ * fast: hover, small controls, anything closing. move: tabs changing place or size. base: menus opening, press. panel: a chat taking over. pulse: one soft pulse, in and out, of a tab with a new reply.
  */
-export const duration = { fast: 120, move: 150, base: 160, panel: 420 } as const;
+export const duration = { fast: 120, move: 150, base: 160, panel: 420, pulse: 1200 } as const;
 export const easeOut = 'cubic-bezier(0.23, 1, 0.32, 1)';
+/** For motion that repeats: slows down at both ends, so it has no hard turn. */
+export const easeInOut = 'cubic-bezier(0.37, 0, 0.63, 1)';
 
 /** Shrinks a button slightly while it's pressed. Add 'transform' to its transition with pressTransition. */
 export const press = {

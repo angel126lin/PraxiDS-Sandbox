@@ -9,7 +9,7 @@ export const CHAT_BAR_LIMIT = 10;
 export type ChatBarItem = { type: 'chat'; id: string } | { type: 'project'; id: string; chatIds: string[] };
 
 export interface ChatBarState {
-  /** Left to right. New chats go on the left; the last one is the first to be hidden. */
+  /** Left to right. New chats go on the right, next to New Chat; the first one is the first to be hidden. */
   items: ChatBarItem[];
   /** The chat whose window is open, if any. */
   currentId: string | null;
@@ -40,37 +40,34 @@ function settle(state: ChatBarState): ChatBarState {
   return { ...state, openProjectId, currentId };
 }
 
-/** Opens a chat: puts it on the bar if it isn't there, expands its project (or collapses the open one if the chat is outside it), and hides the last chat past the limit. */
-export function openChat(state: ChatBarState, chat: { id: string; projectId?: string }, limit = CHAT_BAR_LIMIT): ChatBarState {
-  let items = state.items;
+/** Puts a chat on the bar if it isn't there, then hides the first chats past the limit, never one in `keep`. */
+function add(items: ChatBarItem[], chat: { id: string; projectId?: string }, limit: number, keep: (string | null)[]): ChatBarItem[] {
   if (!barChatIds(items).includes(chat.id)) {
     const project = items.find((x) => x.type === 'project' && x.id === chat.projectId);
-    if (project?.type === 'project') items = items.map((x) => (x === project ? { ...project, chatIds: [chat.id, ...project.chatIds] } : x));
-    else items = [chat.projectId ? { type: 'project', id: chat.projectId, chatIds: [chat.id] } : { type: 'chat', id: chat.id }, ...items];
+    if (project?.type === 'project') items = items.map((x) => (x === project ? { ...project, chatIds: [...project.chatIds, chat.id] } : x));
+    else items = [...items, chat.projectId ? { type: 'project', id: chat.projectId, chatIds: [chat.id] } : { type: 'chat', id: chat.id }];
   }
   for (let ids = barChatIds(items); ids.length > limit; ids = barChatIds(items)) {
-    items = without(items, ids.filter((x) => x !== chat.id).pop()!);
+    const first = ids.find((x) => !keep.includes(x));
+    if (!first) break;
+    items = without(items, first);
   }
-  return settle({ items, currentId: chat.id, openProjectId: chat.projectId ?? null });
+  return items;
 }
+
+/** Opens a chat: puts it on the bar if it isn't there, expands its project (or collapses the open one if the chat is outside it), and hides the first chat past the limit. */
+export const openChat = (state: ChatBarState, chat: { id: string; projectId?: string }, limit = CHAT_BAR_LIMIT): ChatBarState =>
+  settle({ items: add(state.items, chat, limit, [chat.id]), currentId: chat.id, openProjectId: chat.projectId ?? null });
+
+/** Shows a chat's tab without opening it, for a hidden chat whose turn just finished. The open chat and the expanded project don't change. */
+export const showChatTab = (state: ChatBarState, chat: { id: string; projectId?: string }, limit = CHAT_BAR_LIMIT): ChatBarState =>
+  settle({ ...state, items: add(state.items, chat, limit, [chat.id, state.currentId]) });
 
 /** Dismiss: takes the chat off the bar and closes its window. It stays in Chat history. */
 export const hideChat = (state: ChatBarState, id: string): ChatBarState => settle({ ...state, items: without(state.items, id) });
 
-/** Puts a loose chat into a project, when its first message is sent. For good: a chat can't leave its project or change it. Hidden chats stay hidden. */
-export function addToProject(state: ChatBarState, id: string, projectId: string): ChatBarState {
-  const at = state.items.findIndex((x) => x.type === 'chat' && x.id === id);
-  if (at < 0) return state;
-  const exists = state.items.some((x) => x.type === 'project' && x.id === projectId);
-  const items = exists
-    ? without(state.items, id).map((x) => (x.type === 'project' && x.id === projectId ? { ...x, chatIds: [id, ...x.chatIds] } : x))
-    : // The new ProjectTab takes the chat's place.
-      state.items.map((x, i): ChatBarItem => (i === at ? { type: 'project', id: projectId, chatIds: [id] } : x));
-  return settle({ ...state, items, openProjectId: state.currentId === id ? projectId : state.openProjectId });
-}
-
 /**
- * The project a new chat starts with, if any: the expanded one, or the open chat's (also when that chat is itself new and only has a project picked).
+ * The project a new chat starts with, if any: the expanded one, or the open chat's.
  * It's only picked, so it can still be changed or cleared until the first message is sent.
  */
 export const newChatProject = (state: ChatBarState, projectOf: (chatId: string) => string | undefined): string | undefined =>

@@ -26,8 +26,8 @@ const variantSpec = {
 } as const;
 
 const StyledButton = styled(ButtonBase, {
-  shouldForwardProp: (p) => p !== 'dsVariant' && p !== 'dsSize' && p !== 'fullWidth' && p !== 'hasStartIcon',
-})<{ dsVariant: ButtonVariant; dsSize: ButtonSize; fullWidth?: boolean; hasStartIcon: boolean }>(({ dsVariant, dsSize, fullWidth, hasStartIcon }) => {
+  shouldForwardProp: (p) => p !== 'dsVariant' && p !== 'dsSize' && p !== 'fullWidth' && p !== 'hasStartIcon' && p !== 'active',
+})<{ dsVariant: ButtonVariant; dsSize: ButtonSize; fullWidth?: boolean; hasStartIcon: boolean; active?: boolean }>(({ dsVariant, dsSize, fullWidth, hasStartIcon, active }) => {
   const s = sizeSpec[dsSize];
   const v = variantSpec[dsVariant];
   const filled = dsVariant === 'primary' || dsVariant === 'danger' || dsVariant === 'success';
@@ -46,10 +46,10 @@ const StyledButton = styled(ButtonBase, {
     boxShadow: v.border ? `inset 0 0 0 1px ${v.border}` : undefined,
     whiteSpace: 'nowrap',
     width: fullWidth ? '100%' : undefined,
-    ...(filled ? {} : { backgroundImage: fadingLayer }),
+    ...(filled ? {} : { backgroundImage: fadingLayer, '--layer': active ? state.active : undefined }),
     ...press,
     transition: `background-color ${duration.fast}ms, filter ${duration.fast}ms, --layer ${duration.fast}ms, ${pressTransition}`,
-    '&:hover': v.hover ? { backgroundColor: v.hover } : filled ? { filter: 'brightness(0.92)' } : { '--layer': state.hover },
+    '&:hover': v.hover ? { backgroundColor: v.hover } : filled ? { filter: 'brightness(0.92)' } : { '--layer': active ? state.active : state.hover },
     '&:active': { ...press['&:active'], ...(filled ? {} : { '--layer': state.active }) },
     '&.Mui-focusVisible': focusRing,
     '&.Mui-disabled': {
@@ -69,6 +69,8 @@ export interface ButtonProps extends Omit<ButtonBaseProps, 'children'> {
   startIcon?: IconName | ReactNode;
   endIcon?: IconName | ReactNode;
   fullWidth?: boolean;
+  /** What it opens is open. Shows on Secondary, Text and Quiet. */
+  active?: boolean;
   children?: ReactNode;
 }
 
@@ -76,11 +78,11 @@ const renderIcon = (icon: IconName | ReactNode, size: number) => (typeof icon ==
 
 /** Button — MUI ButtonBase themed to the Figma "Button" component set. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', size = 'medium', startIcon, endIcon, children, ...rest },
+  { variant = 'primary', size = 'medium', startIcon, endIcon, active, children, ...rest },
   ref,
 ) {
   return (
-    <StyledButton ref={ref} dsVariant={variant} dsSize={size} hasStartIcon={!!startIcon} {...rest}>
+    <StyledButton ref={ref} active={active} aria-pressed={active} dsVariant={variant} dsSize={size} hasStartIcon={!!startIcon} {...rest}>
       {startIcon ? renderIcon(startIcon, 16) : null}
       {children}
       {endIcon ? renderIcon(endIcon, 18) : null}

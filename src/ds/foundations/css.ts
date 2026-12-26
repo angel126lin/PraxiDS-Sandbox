@@ -86,7 +86,7 @@ export function buildCssVariables(mode: ColorMode): Record<string, string> {
 
 /**
  * Interaction fills: the theme's ink at low alpha (set in theme.tsx), so a state shows on any surface.
- * hover = 5%; active = 10%, for pressed, selected and keyboard-focused. Use as a backgroundColor on see-through controls.
+ * hover = 5%; active = 10%, for pressed, selected and keyboard-focused, and the peak of a new reply's pulse. Use as a backgroundColor on see-through controls.
  */
 export const state = { hover: 'var(--state-hover)', active: 'var(--state-active)', line: 'var(--state-line)' } as const;
 

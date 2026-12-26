@@ -147,7 +147,7 @@ export interface AdvisorPanelHeaderProps {
   /** Docked: pin to the sidebar. Sidebar: open in the window. Full: leave full screen. */
   onSwitchView?: () => void;
   switchDisabled?: boolean;
-  /** Hides the chat from the bar. It isn't deleted. */
+  /** Minimizes the chat. Its tab stays; only the X on the tab hides it. */
   onClose?: () => void;
 }
 
@@ -159,7 +159,7 @@ const switchView = {
 
 const oneLine = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 } as const;
 
-/** Advisor panel/Header (Figma 34:1361) — chat title, its project below if it has one, then More, the docked/sidebar switch, Hide chat. */
+/** Advisor panel/Header (Figma 34:1361) — chat title, its project below if it has one, then More, the docked/sidebar switch, Minimize. */
 export function AdvisorPanelHeader({ title, project, view, onMore, moreOpen, onSwitchView, switchDisabled, onClose }: AdvisorPanelHeaderProps) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', padding: '6px 6px 6px 12px', backgroundColor: c('bg/surface'), borderBottom: `1px solid ${c('line/soft')}`, flexShrink: 0 }}>
@@ -174,7 +174,7 @@ export function AdvisorPanelHeader({ title, project, view, onMore, moreOpen, onS
       </div>
       <IconButton icon={<LucideIcon name="ellipsis" />} label="More" aria-haspopup="menu" aria-expanded={!!moreOpen} active={moreOpen} onClick={(e) => onMore?.(e.currentTarget)} />
       <IconButton icon={switchView[view].icon} label={switchView[view].label} disabled={switchDisabled} onClick={onSwitchView} />
-      <IconButton icon={<LucideIcon name="x" />} label="Hide chat" onClick={onClose} />
+      <IconButton icon={<LucideIcon name="x" />} label="Minimize" onClick={onClose} />
     </div>
   );
 }

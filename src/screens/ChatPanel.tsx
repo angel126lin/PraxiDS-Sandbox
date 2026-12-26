@@ -78,7 +78,7 @@ export interface ChatPanelProps {
   onSwitchView: () => void;
   onMore: (anchor: HTMLElement) => void;
   moreOpen: boolean;
-  /** Hides the chat from the bar. */
+  /** Minimizes the chat. Its tab stays. */
   onClose: () => void;
 }
 

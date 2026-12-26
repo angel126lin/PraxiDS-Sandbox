@@ -76,29 +76,27 @@ const sizes: ButtonSize[] = ['small', 'medium', 'large'];
 
 /** Sample data from the Figma Sidebar specimen. It belongs to this example, not to the component. */
 const specimenDestinations: SidebarDestination[] = [
-  { id: 'home', label: 'Home', icon: 'lucide/house', group: 'Your Projects' },
-  { id: 'library', label: 'Library', icon: 'lucide/book-open', group: 'Your Projects' },
-  { id: 'inbox', label: 'Inbox', icon: 'lucide/inbox', group: 'Your Projects' },
+  { id: 'home', label: 'Home', icon: 'lucide/house' },
+  { id: 'library', label: 'Library', icon: 'lucide/book-open' },
+  { id: 'inbox', label: 'Inbox', icon: 'lucide/inbox' },
   {
     id: 'repository',
     label: 'Repository',
     icon: 'lucide/shield-check',
-    group: 'Your Projects',
     children: [
       { id: 'repository/overview', label: 'Overview' },
       { id: 'repository/legal', label: 'Legal' },
     ],
   },
-  { id: 'reporting', label: 'Reporting', icon: 'lucide/chart-no-axes-column', group: 'Your Projects' },
-  { id: 'sandbox', label: 'Sandbox', icon: 'lucide/folder', group: 'Workspaces' },
+  { id: 'reporting', label: 'Reporting', icon: 'lucide/chart-no-axes-column' },
+  { id: 'sandbox', label: 'Sandbox', icon: 'lucide/folder', group: 'Your Work' },
 ];
 const longDestinations: SidebarDestination[] = [
-  { id: 'home', label: 'Home', icon: 'lucide/house', group: 'Your Projects' },
+  { id: 'home', label: 'Home', icon: 'lucide/house' },
   {
     id: 'repository',
     label: 'Repository of executed agreements',
     icon: 'lucide/shield-check',
-    group: 'Your Projects',
     children: [{ id: 'repository/legal', label: 'Legal and regulatory correspondence' }],
   },
   { id: 'emea', label: 'EMEA Revenue Recognition Review 2026', icon: 'lucide/folder', group: 'Workspaces shared with your organization' },

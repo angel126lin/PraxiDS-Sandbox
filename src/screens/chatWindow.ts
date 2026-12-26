@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { duration } from '../ds';
+import { animate, duration, easeOut, reducedMotion } from '../ds';
 
 /** Where the user last put their chats. New chats open there too. */
 export type ChatPosition = 'docked' | 'side';
@@ -26,20 +26,36 @@ export function useChatPosition() {
 
 /**
  * Keeps the docked window above its tab, right edges aligned, inside the page.
- * The window can't be dragged; it follows its tab when the tab is.
+ * The window can't be dragged; it follows its tab when the tab is. An unsent chat has no tab, so it sits above New Chat.
+ * Sending it doesn't move the window, so nothing shifts while the user reads. It lines up with its tab when the tab is dragged, or the next time the chat opens.
  */
-export function useAboveTab(chatId: string | null, area: RefObject<HTMLElement>, bar: RefObject<HTMLElement>) {
+export function useAboveTab(chatId: string | null, unsent: boolean, area: RefObject<HTMLElement>, bar: RefObject<HTMLElement>) {
   const windowRef = useRef<HTMLDivElement>(null);
+  /** The open chat, while its window stays where it is although its tab moved: it was just sent, or a hidden tab came back. */
+  const held = useRef<string | null>(null);
 
   const place = () => {
     const el = windowRef.current;
     // In a collapsed ProjectTab the chat's own tab isn't drawn, so the window stays where it was.
-    const tab = chatId && bar.current?.querySelector(`[data-chat-id="${CSS.escape(chatId)}"]`);
+    const tab = chatId && bar.current?.querySelector(unsent ? '[data-new-chat]' : `[data-chat-id="${CSS.escape(chatId)}"]`);
     if (!el || !area.current || !tab) return;
     const page = area.current.getBoundingClientRect();
+    if (held.current) {
+      if (!tab.closest('[data-dragging]')) {
+        el.style.right = `${Math.max(0, Math.min(parseFloat(el.style.right) || 0, page.width - el.offsetWidth))}px`;
+        return;
+      }
+      held.current = null;
+      const from = el.getBoundingClientRect().left;
+      place();
+      if (!reducedMotion()) animate(el, { transform: `translateX(${from - el.getBoundingClientRect().left}px)` }, { transform: 'none' }, { duration: duration.move, easing: easeOut });
+      return;
+    }
     const right = page.right - tab.getBoundingClientRect().right;
     el.style.right = `${Math.max(0, Math.min(right, page.width - el.offsetWidth))}px`;
   };
+  const unsentNow = useRef(unsent);
+  unsentNow.current = unsent;
   const latest = useRef(place);
   latest.current = place;
   const frame = useRef(0);
@@ -55,7 +71,11 @@ export function useAboveTab(chatId: string | null, area: RefObject<HTMLElement>,
     });
   }).current;
 
+  const last = useRef({ chatId, unsent });
   useLayoutEffect(() => {
+    if (last.current.chatId !== chatId) held.current = null;
+    else if (last.current.unsent && !unsent) held.current = chatId;
+    last.current = { chatId, unsent };
     place();
     if (chatId) track();
   });
@@ -75,7 +95,10 @@ export function useAboveTab(chatId: string | null, area: RefObject<HTMLElement>,
     };
   }, [chatId]);
 
-  return windowRef;
+  const hold = () => {
+    if (!unsentNow.current) held.current = last.current.chatId;
+  };
+  return { windowRef, hold };
 }
 
 /** Export as PDF: opens the browser's print dialog, where "Save as PDF" is a choice, with only this chat. */
